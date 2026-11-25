@@ -30,6 +30,8 @@ canvas{display:block}
 #scope::before,#scope::after{content:'';position:absolute;background:#000}
 #scope::before{left:50%;top:calc(50% - 38vmin);width:2px;height:76vmin;margin-left:-1px}
 #scope::after{top:50%;left:calc(50% - 38vmin);height:2px;width:76vmin;margin-top:-1px}
+/* À terre (Duo/Trio/Squad) : bandeau clair, pour ne plus croire qu'on a encore ses PV (demande d'Ali Faouzi) */
+#kno{top:24%;left:50%;transform:translateX(-50%);font-size:20px;display:none;background:#5a0b14dd;padding:8px 18px;border:2px solid #ff5d5d;border-radius:8px;text-align:center}#kno small{font-size:14px;opacity:.85}body.touch #kno{font-size:14px;top:18%}body.touch #kno small{font-size:11px}
 #prm{top:62%;left:50%;transform:translateX(-50%);font-size:18px;opacity:0;background:#14123acc;padding:6px 16px;border:2px solid #fff3;border-radius:6px;white-space:nowrap}
 #xh{top:50%;left:50%;width:30px;height:30px;margin:-15px 0 0 -15px;background:radial-gradient(circle,#fff 0 1.6px,transparent 2px),linear-gradient(#fff,#fff) 50% 0/2px 9px no-repeat,linear-gradient(#fff,#fff) 50% 100%/2px 9px no-repeat,linear-gradient(#fff,#fff) 0 50%/9px 2px no-repeat,linear-gradient(#fff,#fff) 100% 50%/9px 2px no-repeat;filter:drop-shadow(0 0 2px #14123a)}
 #sh{height:100%;width:0;background:linear-gradient(90deg,#2b6cff,#4aa8ff)}
@@ -234,7 +236,7 @@ button:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
 <div id="sv"></div>
 <div id="dns"></div>
 <div class="hud" id="scope"></div>
-<div class="hud" id="prm">Appuie sur F pour ouvrir le coffre</div>
+<div class="hud" id="kno"></div><div class="hud" id="prm">Appuie sur F pour ouvrir le coffre</div>
 <div class="hud" id="sprb" style="display:none"></div>
 <div class="hud" id="cmp"></div>
 <div class="hud" id="tr"><canvas id="mm" width="150" height="150"></canvas><div class="pills"><span class="pill">👥 <b id="pa">100</b></span><span class="pill" id="pcr" style="display:none">👑</span><span class="pill" id="pvr" style="display:none"></span><span class="pill" id="pcar" style="display:none"></span><span class="pill">☠️ <b id="pk">0</b></span><span class="pill">🪙 <b id="pt">0</b></span></div><div class="pill" id="pst"></div></div>
@@ -2458,7 +2460,9 @@ function draw(t,dt){
   $("pst").textContent=P.mode==="island"?(islT?"🚌 "+((["Solo","Duo","Reload","Trio","Squad"][islMd]||"Solo"))+(islVr&&VR[islVr]?" · "+VR[islVr][0]:"")+" · départ du bus dans "+fmt(Math.max(0,(islT+ISLAND_WAIT-gnow())/1000)):"🚌 Partie en cours… le bus partira juste après"):stormPre?"🌀 La tempête se forme bientôt":ph>=LN?"🌀 Tempête totale !":shrinking?"🌀 La zone se réduit "+fmt(stormLeft):ph===0?"🌀 La tempête se forme dans "+fmt(stormLeft):"🌀 Resserrement dans "+fmt(stormLeft);
   if(bigMap)drawBigMap();
   compass();
-  document.getElementById('hp').style.width=Math.max(0,P.hp)+'%';
+  {const h=document.getElementById('hp'),ko=document.getElementById('kno'),kn=P.knocked&&P.mode==="ground";h.style.width=Math.max(0,P.hp)+'%';h.style.background=kn?'linear-gradient(90deg,#b3131f,#ff5d5d)':'';ko.style.display=kn?'block':'none';
+    /* à terre, la barre de vie devient le temps avant l'élimination (2 PV/s) : on le dit en clair */
+    if(kn){const tx='💥 <b>À TERRE</b> : tu rampes jusqu’à ce qu’un coéquipier te relève<br><small>La barre rouge n’est plus ta vie : il te reste ≈ '+Math.ceil(Math.max(0,P.hp)/2)+' s</small>';if(ko.innerHTML!==tx)ko.innerHTML=tx}}
   hud();
 }
 let bigMap=false,mapC=null,mmT=0;
@@ -2607,7 +2611,7 @@ function hud(){cdTick();
     const isW=s.w!==undefined,n=isW?1:P.inv[s.i];el.className="slot"+(isW&&P.cs<0?" sel":"")+(n?"":" off")+(P.use&&P.use.k===s.i?" act":"");el.lastChild.textContent=isW?"":n});
   document.getElementById('sh').style.width=P.sh+'%';
   {const u=P.use||P.rel||(P.revT?{t:P.revT,d:4}:null)||(P.rbT?{t:P.rbT,d:REBOOT_T}:null)||(P.esT?{t:P.esT,d:4}:null)||(P.rpT?{t:P.rpT,d:2.5}:null);document.getElementById("use").style.width=(u?u.t/u.d*100:0)+"%";document.getElementById("usew").style.visibility=u?"visible":"hidden"}
-  $('shn').textContent=Math.ceil(P.sh);$('hpn').textContent=Math.max(0,Math.ceil(P.hp));$('wd').textContent=P.wood;$('st').textContent=P.stone|0;$('mt').textContent=P.metal|0;for(let i=0;i<3;i++)$('bm'+i).classList.toggle('on',(P.bm|0)===i);$("am").textContent=P.cs>=0&&P.sl[P.cs]?P.sl[P.cs].mag+" / "+P.ammo:P.ammo;{const nc=(P.mode==="ground"||P.mode==="island")&&!P.drive&&chests.find(c=>!c.open&&!(c.z>0)&&Math.hypot(c.x-P.x,c.y-P.y)<70),ncar=P.mode==="ground"&&!P.drive&&cars.find(c=>!c.other&&Math.hypot(c.x-P.x,c.y-P.y)<70),pm=$("prm");
+  $('shn').textContent=Math.ceil(P.sh);$('hpn').textContent=P.knocked?'⬇':Math.max(0,Math.ceil(P.hp));$('wd').textContent=P.wood;$('st').textContent=P.stone|0;$('mt').textContent=P.metal|0;for(let i=0;i<3;i++)$('bm'+i).classList.toggle('on',(P.bm|0)===i);$("am").textContent=P.cs>=0&&P.sl[P.cs]?P.sl[P.cs].mag+" / "+P.ammo:P.ammo;{const nc=(P.mode==="ground"||P.mode==="island")&&!P.drive&&chests.find(c=>!c.open&&!(c.z>0)&&Math.hypot(c.x-P.x,c.y-P.y)<70),ncar=P.mode==="ground"&&!P.drive&&cars.find(c=>!c.other&&Math.hypot(c.x-P.x,c.y-P.y)<70),pm=$("prm");
     const nv=P.carry&&vans.find(v=>Math.hypot(v.x-P.x,v.y-P.y)<75),nsh=sprNear(),nw=P.mode==="ground"&&!P.drive&&!P.carry&&nearW(),nwn=nw&&WN[WI[nw.k]]+" "+RAR[nw.r|0].n.toLowerCase();
     pm.textContent=P.mode==="dead"&&rlMode?"🔁 Réapparition dans "+Math.max(0,Math.ceil((P.rsT-gnow())/1000))+" s":P.mode==="dead"?"☠️ En attente de relance · "+Math.max(0,Math.ceil((CARD_TTL-(gnow()-P.deadT))/1000))+" s":P.carry?(nv?(vanReady(nv)?"Maintiens "+kL('ac')+" pour relancer "+P.carry.name:"🚐 Fourgon en recharge, essaie un autre"):"🃏 Carte de "+P.carry.name+" : va à un fourgon de relance 🚐 (carte : M)"):P.mode==="bus"?"Appuie sur "+kL('sa')+" pour sauter du bus":P.drive?kL('ac')+" pour sortir · "+Math.round(Math.abs(P.drive.v)/5)+" km/h":nsh?"Appuie sur "+kL('ac')+" pour lier "+SPR[nsh.t].e+" "+SPR[nsh.t].n+" ("+SPR[nsh.t].d+")":ncar?"Appuie sur "+kL('ac')+" pour conduire":nw?(P.sl.includes(null)?"Appuie sur "+kL('ac')+" pour ramasser : "+nwn:P.cs>=0?kL('ac')+" : échanger ton "+WN[P.sel]+" contre "+nwn:"Prends une arme en main pour l'échanger contre "+nwn):nc&&nc.kind==="ammo"?"Appuie sur "+kL('co')+" pour ouvrir la caisse":nc&&nc.kind==="drop"?"Appuie sur F pour ouvrir le ravitaillement 📦":nc&&nc.kind==="leg"?"Appuie sur F pour ouvrir le coffre légendaire 🌟":"Appuie sur "+kL('co')+" pour ouvrir le coffre";pm.style.opacity=(nc||nsh||ncar||nw||P.drive||P.mode==="bus"||P.mode==="dead"||P.carry)?1:0}
 }
