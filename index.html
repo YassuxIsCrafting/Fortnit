@@ -994,6 +994,7 @@ function atmos(dt,tt){
   const t1=sst(-.18,.12,e),t2=sst(.1,.55,e),kf=j=>_ca.setHex(K_N[j]).lerp(_cb.setHex(K_D[j]),t1).lerp(_cc.setHex(K_J[j]),t2);
   const top=su.top.value,hor=su.hor.value;top.copy(kf(0));hor.copy(kf(1));_cs.copy(kf(2));let si=mixf(mixf(K_N[3],K_D[3],t1),K_J[3],t2)*(.35+.65*sst(0,.2,Math.abs(e))),hi=mixf(mixf(K_N[4],K_D[4],t1),K_J[4],t2);NIGHT=1-sst(-.08,.16,e);
   if(!ins&&!stormPre){const ss=Math.min(1,(ph+(shrinking?.5:0))/LN)*.85;top.lerp(STV,ss);hor.lerp(STH,ss*.72);si*=1-.38*ss;hi*=1-.2*ss}
+  if(MSKY&&!ins){top.lerp(MSKY[0],MSKY[2]);hor.lerp(MSKY[1],MSKY[2]*.8);si*=1-MSKY[3];hi*=1-MSKY[3]*.5}
   if(wx.ph!==(ins?-1:ph)){wx.ph=ins?-1:ph;if(!CFG.wx){wx.tr=wx.tf=wx.th=0}else if(ins){wx.tr=0;wx.tf=.55;wx.th=0}else{const v=mul(mSeed+ph*91+3)();wx.tr=v<.16?1:v<.38?.65:0;wx.th=v<.16?1:0;wx.tf=ph===0&&v>.38?.45:v>.86?.4:0}}
   const kw=Math.min(1,dt*.5);wx.rain+=(wx.tr-wx.rain)*kw;wx.fog+=(wx.tf-wx.fog)*kw;hor.lerp(WXH,wx.rain*.55);top.lerp(WXT,wx.rain*.6);si*=1-.5*wx.rain;
   su.sc.value.copy(_cs);su.nt.value=NIGHT*(1-wx.rain);wx.fl=Math.max(0,wx.fl-dt*2.6);su.fl.value=wx.fl*.6;
@@ -1078,7 +1079,7 @@ function startMatch(st,n){fadeIn();for(const d of dums)dyn.remove(d.m);dums=[];
   bots=[];botsAll=[];for(let i=0;i<nb;i++){const b={i,z:0,tz:0,mode:"ground",agg:i%5<2,alive:true,x:C,y:C,hp:100,sh:0,hk:1+(i%3?0:1),wood:40+(i*37)%90,loots:0,r:16,cd:1,a:0,tx:C,ty:C,tt:0,m:mkChar(BOTC[i%BOTC.length],1,0,SKINS[i%5],0,1)};b.sx=b.x;b.sy=b.y;bots.push(b);botsAll.push(b);dyn.add(b.m)}
   buildTeams(n);P.knocked=false;P.emote=null;P.revT=0;
   for(const v of vans)v.cd=0;for(const c of [...cards])removeCard(c);
-  stormZones(mSeed);stormStep(-1);initBus();vrStart();w5Start();
+  stormZones(mSeed);stormStep(-1);initBus();vrStart();w5Start();mapStart();
   if(curMode)for(const b of botsAll)if(b.follow&&b.mate){b.drop=b.mate.drop;b.lx=Math.max(150,Math.min(M-150,b.mate.lx+rnd(-80,80)));b.ly=Math.max(150,Math.min(M-150,b.mate.ly+rnd(-80,80)))}if(hb){t0=hb.presence.t-pOff;applyBots(hb.presence.b,true)}
   matchStartBP();feed('🚌 Le bus décolle : '+(nb+n)+' joueurs');if(rlMode)feed('🔁 Reload : tu réapparais '+RL_T+' s après une élimination tant que ton équipier est en vie');
 }
@@ -1632,6 +1633,44 @@ const SHOP=[['🧪 Minipots ×2',4],['🩹 Medkit',8],['💣 Grenades ×2',6],['
 const MIS=[['kill',2,'Élimine 2 adversaires',15],['chest',3,'Ouvre 3 coffres',10],['dmg',300,'Fais 300 dégâts',12],['kill',1,'Élimine 1 adversaire',8]];
 function gold(n){if(!P||!run||P.mode==='island')return;P.gold=(P.gold|0)+n}
 function w5Spot(r,R0,cx,cy){for(let k=0;k<30;k++){const a=r()*6.2832,d=Math.sqrt(r())*R0,x=Math.max(150,Math.min(M-150,cx+Math.cos(a)*d)),y=Math.max(150,Math.min(M-150,cy+Math.sin(a)*d));if(!inBld(x,y,20)&&TH(x,y)>LWY+3)return[x,y]}return dry(cx,cy)}
+// Cartes propres aux modes (demande du créateur : « des maps personnalisées propres à chaque mode ») : même île,
+// mais chaque mode a son ciel, ses décors autour des lieux et ses particules. Décors tirés de mSeed : identiques pour tous les joueurs.
+// MSKY = [haut du ciel, horizon, force, baisse de lumière] ; MFX = particules (1 cendres, 2 lucioles vertes, 3 confettis, 4 étincelles violettes).
+let MSKY=null,MFX=0;
+const MAPN={2:'🎯 Île des Tireurs : aube dorée',4:'💀 Crépuscule rouge',5:'🎲 Île Chaos : ciel violet, cubes flottants',6:'🎁 Île aux Cadeaux',7:'🌋 Île Volcanique',8:'🌋 Île Volcanique',9:'👑 Fort de la Colline',10:'⚡ Plaine des Bannières',11:'🚀 Nuit du Décollage',12:'🧟 Île Hantée',13:'🫥 Île Touffue : buissons et caisses partout',14:'🏁 Grand Circuit',15:'⚔️ Arène des Torches'};
+function mapStart(){MSKY=null;MFX=0;if(!vrM||!P||P.mode==='island')return;const r=mul(mSeed+4242),C_=c=>new THREE.Color(c),M_=(c,e)=>e?new THREE.MeshLambertMaterial({color:c,emissive:e}):L(c);
+  const put=(g,x,y,ry)=>{g.position.set(x,TH(x,y),y);g.rotation.y=ry===undefined?r()*6.28:ry;g.traverse(o=>{if(o.isMesh)o.castShadow=true});w5Add(g);return g};
+  const box=(g,w,h,d,m,x,y,z,rz)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);if(rz)o.rotation.z=rz;g.add(o);return o},cyl=(g,r0,r1,h,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,h,8),m);o.position.set(x,y,z);g.add(o);return o},sph=(g,rr,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(rr,10,8),m);o.position.set(x,y,z);g.add(o);return o};
+  const aroundPois=(n,R0,f)=>{for(const p of POIS)for(let i=0;i<n;i++){const[x,y]=w5Spot(r,R0,p.x,p.y),g=new THREE.Group();f(g,i);put(g,x,y)}};
+  // drapeau sur mât (couleur c1, bande c2) et torche
+  const flag=(g,c1,c2,h)=>{cyl(g,1.4,1.6,h,L(0xdddddd),0,h/2,0);box(g,26,16,1.2,L(c1),13,h-9,0);box(g,26,4,1.4,L(c2),13,h-9,0)};
+  const torch=(g,h)=>{cyl(g,2.4,3,h,L(0x5a3a1f),0,h/2,0);sph(g,5,M_(0xffb02e,0xff6a00),0,h+4,0)};
+  if(vrM===7||vrM===8){MSKY=[C_(0x3a0d05),C_(0xff6a2a),.55,.15];MFX=1;const bas=L(0x2b2522),hot=M_(0xff5a1f,0xff3d00);
+    aroundPois(4,260,(g,i)=>{const rk=new THREE.Mesh(new THREE.DodecahedronGeometry(16+i*3,0),bas);rk.position.y=10;rk.scale.y=.7;g.add(rk);box(g,24,1.5,3,hot,0,18,8,.3);box(g,3,1.5,20,hot,6,17,0)});
+    aroundPois(1,200,g=>{const c=new THREE.Mesh(new THREE.ConeGeometry(40,46,9),bas);c.position.y=23;g.add(c);cyl(g,9,12,4,hot,0,46,0)})}
+  else if(vrM===12){MSKY=[C_(0x08140a),C_(0x5a8a3a),.6,.25];MFX=2;const st=L(0x8a8f96),wd=L(0x3a2a1c),gl=M_(0x9dff5a,0x4ad62a);
+    aroundPois(4,260,(g,i)=>{if(i<2){box(g,14,22,4,st,0,11,0);const t=new THREE.Mesh(new THREE.CylinderGeometry(7,7,4,10,1,false,0,Math.PI),st);t.rotation.x=Math.PI/2;t.rotation.z=Math.PI/2;t.position.y=22;g.add(t);box(g,2,10,4.4,L(0x5a5f66),0,14,0);box(g,7,2,4.4,L(0x5a5f66),0,16,0)}
+      else if(i===2){cyl(g,3,5,60,wd,0,30,0);box(g,26,3,3,wd,8,44,0,.5);box(g,20,3,3,wd,-6,36,0,-.6);box(g,14,2.4,2.4,wd,15,54,0,1)}else{cyl(g,1.2,1.2,34,L(0x222222),0,17,0);sph(g,5,gl,0,37,0)}})}
+  else if(vrM===13){MSKY=[C_(0x6a9fd8),C_(0xffd29a),.25,0];const bu=L(0x3f8f3a),bu2=L(0x5fb04a),cr=L(0xa87b4a),rk=L(0x8d8f94);
+    aroundPois(7,300,(g,i)=>{if(i%3===0){sph(g,12,bu,0,9,0);sph(g,9,bu2,8,12,4);sph(g,8,bu,-7,11,-3)}else if(i%3===1){box(g,22,22,22,cr,0,11,0);box(g,23,3,23,L(0x6b4a2a),0,16,0)}else{const o=new THREE.Mesh(new THREE.DodecahedronGeometry(14,0),rk);o.position.y=9;o.scale.y=.75;g.add(o)}})}
+  else if(vrM===14&&race){MSKY=[C_(0x2f8fff),C_(0xcff0ff),.3,0];MFX=3;const tire=L(0x1e1e22);
+    race.p.forEach(([x,y],i)=>{const n=race.p[i+1]||race.p[i-1],a=Math.atan2(n[1]-y,n[0]-x)+Math.PI/2;for(const sd of[-1,1]){const g=new THREE.Group();flag(g,i===0?0xffffff:sd>0?0xff3b4f:0x3da5ff,0x111111,70);put(g,...dry(x+Math.cos(a)*95*sd,y+Math.sin(a)*95*sd),-a)}
+      const t=new THREE.Group();for(let k=0;k<3;k++){const o=new THREE.Mesh(new THREE.TorusGeometry(8,4,6,12),tire);o.rotation.x=Math.PI/2;o.position.y=4+k*7;t.add(o)}put(t,...dry(x+Math.cos(a)*130,y+Math.sin(a)*130))})}
+  else if((vrM===9||vrM===10)&&vzones.length){MSKY=vrM===9?[C_(0x2a1a6a),C_(0xffcf6a),.35,.05]:[C_(0x1f5fbf),C_(0xbfe8ff),.25,0];
+    for(const z of vzones){const n=vrM===9?8:4;for(let k=0;k<n;k++){const a=k*6.2832/n,g=new THREE.Group();if(vrM===9){box(g,26,60,26,L(0x9a948a),0,30,0);for(const[dx,dz]of[[-9,-9],[9,-9],[-9,9],[9,9]])box(g,7,9,7,L(0x9a948a),dx,64,dz);if(k%2===0)flag(g,0xffd23f,0x7a3fd6,100)}else flag(g,[0xffd23f,0x4aa8ff,0xff3b4f,0x7dff8a][k],0xffffff,90);put(g,...dry(z.x+Math.cos(a)*(z.r+40),z.y+Math.sin(a)*(z.r+40)),-a)}}}
+  else if(vrM===11){MSKY=[C_(0x050a24),C_(0x2a4a8a),.6,.3];MFX=4}
+  else if(vrM===2){MSKY=[C_(0x3a6fb0),C_(0xffc27a),.4,.05]}
+  else if(vrM===4){MSKY=[C_(0x2a0610),C_(0xc8323c),.5,.2]}
+  else if(vrM===5){MSKY=[C_(0x3a0a5a),C_(0xff4fd8),.45,.1];MFX=4;const cols=[0xff4fd8,0x4aa8ff,0xffd23f,0x7dff8a];aroundPois(2,220,(g,i)=>{const y0=70+r()*40,o=box(g,22,22,22,M_(cols[(i+Math.floor(r()*4))%4],0x2a0a3a),0,y0,0);o.rotation.set(.6,.3,.8);box(g,6,12,23,L(0xffffff),0,y0,0).rotation.set(.6,.3,.8)})}
+  else if(vrM===6){MFX=3;const cols=[0xff3b4f,0x4aa8ff,0x7dff8a,0xc27bff];aroundPois(3,240,(g,i)=>{const c=L(cols[(i+Math.floor(r()*4))%4]);box(g,24,20,24,c,0,10,0);box(g,26,5,26,c,0,21,0);box(g,4,21,25,L(0xffd23f),0,11,0);box(g,25,21,4,L(0xffd23f),0,11,0)})}
+  else if(vrM===15){MSKY=[C_(0x3a1a40),C_(0xff9a5a),.45,.12];for(let k=0;k<16;k++){const a=k*.3927,g=new THREE.Group();torch(g,46);put(g,...dry(ZC[0].x+Math.cos(a)*R[0]*.92,ZC[0].y+Math.sin(a)*R[0]*.92))}}
+  if(MAPN[vrM])feed('🗺️ Carte du mode : '+MAPN[vrM])}
+// Particules propres à la carte du mode, autour du joueur
+function mapFx(){if(!MFX||!run||P.mode!=='ground'||Math.random()>.4)return;const a=rnd(0,6.28),d=rnd(40,420),x=P.x+Math.cos(a)*d,y=P.y+Math.sin(a)*d,g=WY(x,y,0);
+  if(MFX===1)pt(PA,x,g+rnd(140,240),y,rnd(-10,10),-rnd(20,40),rnd(-10,10),rnd(5,7),rnd(3,5),Math.random()<.3?0xff7a1f:0x55504c,{a:.8});
+  else if(MFX===2)pt(PA,x,g+rnd(10,60),y,rnd(-8,8),rnd(-4,8),rnd(-8,8),rnd(2,4),rnd(3,4),0x9dff5a,{a:.9});
+  else if(MFX===3)pt(PA,x,g+rnd(160,260),y,rnd(-15,15),-rnd(30,55),rnd(-15,15),rnd(4,6),rnd(3,5),[0xff3b4f,0x4aa8ff,0xffd23f,0x7dff8a][Math.floor(Math.random()*4)],{a:.9});
+  else pt(PA,x,g+rnd(20,120),y,rnd(-6,6),rnd(10,30),rnd(-6,6),rnd(2,3.5),rnd(2.5,4),Math.random()<.5?0xc27bff:0xffffff,{a:.9})}
 function w5Add(o){dyn.add(o);w5M.push(o);return o}
 function w5Start(){for(const m of w5M)dyn.remove(m);w5M=[];w5={};if(!P||P.mode==='island')return;P.gold=10;P.mis=null;P.inv.kc=0;P.inv.ky=0;const r=mul(mSeed+71),pp=POIS.slice();
   // trésors enterrés : 6 croix rouges, 3 coups de pioche
@@ -1677,7 +1716,7 @@ function turPlace(){const x=P.x+Math.cos(P.a)*45,y=P.y+Math.sin(P.a)*45,g=new TH
 function turTick(dt){const now=gnow();for(let i=turs.length-1;i>=0;i--){const T=turs[i];if(now>T.t||!run){dyn.remove(T.g);turs.splice(i,1);continue}
   let tg=null,td=450;for(const e of foes()){if(e.alive===false||(e.hp!==undefined&&e.hp<=0)||(e.z||0)>GLIDE)continue;const d=dist(e,T);if(d<td){td=d;tg=e}}
   if(!tg){T.m.rotation.y+=dt;continue}const a=Math.atan2(tg.y-T.y,tg.x-T.x);T.m.rotation.y=-a;if((T.cd-=dt)<=0){T.cd=TURW.rate;shoot(T,a,TURW,((tg.z||0)-(T.z||0))/Math.max(td,1),1)}}}
-function w5Tick(dt){hbTick();turTick(dt);allyTick(dt);if(P&&P.mode!=='island')seaFx();if(!run||P.mode==='island'||!w5.x)return;const now=gnow(),al=P.mode==="ground"&&P.hp>0;
+function w5Tick(dt){hbTick();turTick(dt);allyTick(dt);if(P&&P.mode!=='island'){seaFx();mapFx()}if(!run||P.mode==='island'||!w5.x)return;const now=gnow(),al=P.mode==="ground"&&P.hp>0;
   for(const g of w5.g){g.m.rotation.y+=dt*2;g.m.position.y=TH(g.x,g.y)+22+Math.sin(now/300)*4}for(const s of w5.s)if(near(s.x,s.y)){s.m.rotation.y=-Math.atan2(P.y-s.y,P.x-s.x);animChar(s.m,s.x,s.y,dt,false)}
   if(al){for(let i=w5.g.length-1;i>=0;i--){const g=w5.g[i];if(Math.hypot(g.x-P.x,g.y-P.y)<34&&P.z<60){dyn.remove(g.m);w5.g.splice(i,1);gemD.push(g.id);try{localStorage.setItem('ie_gem',JSON.stringify(gemD))}catch(e){}addXP(150,'Gemme éclair '+gemD.length+'/'+GEMN,'💎');sfx('chime')}}
     for(let i=w5.j.length-1;i>=0;i--){const j=w5.j[i];if(Math.hypot(j.x-P.x,j.y-P.y)<34&&P.z<60){dyn.remove(j.m);w5.j.splice(i,1);jrD.push(j.id);try{localStorage.setItem('ie_jr',JSON.stringify(jrD))}catch(e){}addXP(100,'Journal secret','📜');jrShow(j.id)}}
@@ -1812,7 +1851,7 @@ function evTick(dt){if(P.mode==='island'||!run||finale)return;if(!stormPre&&ph!=
 // ===== Règles spéciales en partie
 let vrW={},vzones=[],vsc=new Map(),lavaM=null,rocket=null,thR=null,vrHT=0;
 const fwOf=()=>vrM===2?3:vrM===3?0:-1,stEl=()=>(gnow()-t0)/1000-(bus?bus.len/BUS_V+8:0),rndW=()=>{const w=Math.floor(Math.random()*4);return{w,r:1+Math.floor(Math.random()*4),mag:WEAPONS[w].mag}};
-function vrStart(){evReset();if(race){for(const g of race.g)dyn.remove(g);race=null}vrW={};for(const z of vzones){dyn.remove(z.ring);dyn.remove(z.beam)}vzones=[];vsc=new Map();if(lavaM){dyn.remove(lavaM);lavaM=null}if(rocket){dyn.remove(rocket.m);rocket=null}$('pvr').style.display='none';if(P){P.chT=0;P.esT=0}
+function vrStart(){evReset();MSKY=null;MFX=0;if(race){for(const g of race.g)dyn.remove(g);race=null}vrW={};for(const z of vzones){dyn.remove(z.ring);dyn.remove(z.beam)}vzones=[];vsc=new Map();if(lavaM){dyn.remove(lavaM);lavaM=null}if(rocket){dyn.remove(rocket.m);rocket=null}$('pvr').style.display='none';if(P){P.chT=0;P.esT=0}
   if(!vrM||!P||P.mode==='island')return;feed('📜 Règle : '+VR[vrM][0]+' — '+VR[vrM][1]);
   if(P.prop)propSet(false);raceStart();if(vrM===14){for(const o of loot){const k=raceK(o.k);if(k===o.k)continue;const nm=lootMesh(k,0);nm.position.copy(o.m.position);dyn.remove(o.m);dyn.add(nm);o.m=nm;o.k=k;o.r=0}
     P.sl=P.sl.map(()=>null);selSlot(-1);for(const b of botsAll){b.W=null;b.rk=0;b.rs=rnd(150,200)}feed('🚫 Course : pas d’armes, que des quads, des gadgets de vitesse et ta pioche')}if(vrM===12){const r=mul(mSeed+1212);for(const b of botsAll)if(r()<.16&&b.team!==P.team)b.zi=1}
