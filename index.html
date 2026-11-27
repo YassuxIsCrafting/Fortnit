@@ -196,6 +196,7 @@ body:not(.playing) .hud:not(#feed),body:not(.playing) #hb{visibility:hidden}
 @media (max-height:700px){#ov #msg{max-height:30vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}#sg{max-height:none;overflow:visible}#lobby{padding-top:4px}}
 #shopp{width:min(580px,56vw)}#scat{display:flex;flex-wrap:wrap;gap:6px}#scat button{font-size:12px;padding:5px 11px;border-width:2px;box-shadow:none;background:#fff;color:var(--ink)}#scat button.on{background:var(--gold)}#scat button:active{transform:none}
 #sg h3{display:flex;justify-content:space-between;align-items:baseline;margin:10px 2px 6px;font-size:13px;color:#fff}#sg h3 small{font-family:system-ui,sans-serif;font-size:11px;opacity:.75}#sg h3:first-child{margin-top:2px}
+.pirb{background:linear-gradient(90deg,#3a1f0a,#7a4a12);border:2px solid #ffc94a;border-radius:8px;padding:8px 12px;margin:4px 0 10px;font-size:15px;color:#ffe9a8}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.card2.lock{opacity:.55;border-style:dashed}.hint{font-size:12px;opacity:.8}
 #sg{max-height:42vh;overflow:auto;padding:2px}
 .card2{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;font-family:system-ui,sans-serif;font-size:12px;background:#1f2f6a;color:#fff;border:2px solid #fff3;border-radius:8px;box-shadow:none}
@@ -575,6 +576,12 @@ wallet.tk=Math.max(0,wallet.tk|0);wallet.kp=clampI(wallet.kp,3);normCrown();try{
 function normCrown(){const s=new Date().toISOString().slice(0,7);wallet.cr=wallet.cr?1:0;wallet.cw=Math.max(0,wallet.cw|0);wallet.wins=Math.max(wallet.wins|0,wallet.cw);if(wallet.cs!==s){wallet.cw=0;wallet.cs=s}}
 // Les anciens skins en modèle 3D (n° 17 à 24) ont été retirés : on rembourse leurs kill tokens.
 function refund3d(){const MP=[35,40,45,45,40,55,60,60];let back=0;own.k=own.k.filter(i=>{if(i>=17&&i<25){back+=MP[i-17];return false}return true});wallet.tk+=back;return back}
+// Jeton pirate (demande d'Alae Ait Ali) : 0,1 % de chance dans un coffre normal, 1 % dans un légendaire.
+// Celui qui le trouve a toute la boutique gratuite pendant 7 jours (ce qu'il prend lui reste pour toujours).
+// La date de fin est gardée sur l'appareil : le serveur des comptes ne garde pas ce champ.
+let pirUntil=0;try{pirUntil=+localStorage.getItem('ie_pirate')||0}catch(e){}
+const pirOn=()=>pirUntil>Date.now(),itP=it=>pirOn()?0:it.p,pirLeft=()=>{const h=Math.ceil((pirUntil-Date.now())/36e5);return h>48?Math.ceil(h/24)+' jours':h+' h'};
+function pirGrant(){pirUntil=Math.max(Date.now(),pirUntil)+7*864e5;try{localStorage.setItem('ie_pirate',pirUntil)}catch(e){}sfx('win');cosLog('🏴‍☠️','Jeton pirate','Coffre · boutique gratuite 7 jours');feed('🏴‍☠️ JETON PIRATE ! Toute la boutique est gratuite pendant 7 jours');const k=document.getElementById('kt');k.textContent='🏴‍☠️ JETON PIRATE : BOUTIQUE GRATUITE 7 JOURS';k.style.opacity=1;clearTimeout(ktT);ktT=setTimeout(()=>k.style.opacity=0,4000);updateBal()}
 const saveW=()=>{saveU();if(acct){syncUp();return}try{localStorage.setItem('ie_wallet',JSON.stringify(wallet));localStorage.setItem('ie_own',JSON.stringify(own))}catch(e){}};
 if(refund3d())saveW();
 const ownColor=c=>OUT.includes(c)?(COLP[OUT.indexOf(c)]===0||own.c.includes(c)):own.pal,ownHat=i=>HATP[i]===0||own.h.includes(i),ownSkin=i=>i===0||i===HK||own.k.includes(i),ownGlid=i=>i===0||own.u.includes(i);
@@ -1445,7 +1452,7 @@ function openChest(c,send){
   else [w,"ammo",h,["wood","stone","metal"][Math.floor(r()*3)]].forEach((k,j)=>{const a=j*1.6+.5;addLoot(c.x+Math.cos(a)*40,c.y+Math.sin(a)*40,k,wr)});
   if(c.kind!=="ammo"&&r()<(c.kind==='c'||!c.kind?.4:1)){const G=Object.keys(GD),a=4.2;addLoot(c.x+Math.cos(a)*44,c.y+Math.sin(a)*44,G[Math.floor(r()*G.length)],0)}// gadget en plus
   if(near(c.x,c.y)){chestFx(c);for(let j=1;j<=(c.kind==="ammo"?2:c.kind==="drop"?5:4);j++)if(loot[loot.length-j])loot[loot.length-j].pop={t:0,x:c.x,y:c.y}}
-  if(send){if(P.st)P.st.chests++;gold(3);qEv(c.kind==='ammo'?'ammo':'chest');const X=CHX[c.kind]||CHX.c;addXP(X[0],X[1],X[2]);if(c.kind==='leg'||c.kind==='drop')feed(X[2]+' '+X[1]+' !')}
+  if(send){if(P.st)P.st.chests++;gold(3);qEv(c.kind==='ammo'?'ammo':'chest');const X=CHX[c.kind]||CHX.c;addXP(X[0],X[1],X[2]);if(c.kind==='leg'||c.kind==='drop')feed(X[2]+' '+X[1]+' !');if(P.mode!=='island'&&(!c.kind||c.kind==='c'||c.kind==='leg')&&Math.random()<(c.kind==='leg'?.01:.001))pirGrant()}
   if(send&&room)room.emit('chest',{i:c.i}).catch(()=>{});
 }
 const LOOT_R=1200,lootV=[];let lootC=0;
@@ -2790,18 +2797,19 @@ function renderBP(){if(!$('bph'))return;renderLvl();
     if(got&&bpSel.r.t==='s'){const b=document.createElement('button');b.type='button';b.textContent='Équiper';b.onclick=()=>{look.k=bpSel.r.i;pv=null;saveLook();refreshLocker()};d.append(t,b);return}}
   d.append(t)}
 const itOwned=it=>it.k==="e"?ownEmote(it.id):it.k==="c"?ownColor(it.c):it.k==='h'?ownHat(it.i):it.k==='u'?ownGlid(it.i):it.k==='s'?ownSkin(it.i):own.pal;
-function updateBal(){if(typeof renderEwEdit==="function")renderEwEdit();$("cwn").textContent=(wallet.cr?" 👑":"")+(wallet.cw?" · "+wallet.cw+" victoire"+(wallet.cw>1?"s":"")+" couronnée"+(wallet.cw>1?"s":""):"");$("tk").textContent=wallet.tk;$('kp').textContent=wallet.kp+'/3';$('dot').style.display=ITEMS.some(it=>!itOwned(it)&&it.p<=wallet.tk)?'inline-block':'none'}
+function updateBal(){if(typeof renderEwEdit==="function")renderEwEdit();$("cwn").textContent=(wallet.cr?" 👑":"")+(wallet.cw?" · "+wallet.cw+" victoire"+(wallet.cw>1?"s":"")+" couronnée"+(wallet.cw>1?"s":""):"");$("tk").textContent=wallet.tk;$('kp').textContent=wallet.kp+'/3';$('dot').style.display=ITEMS.some(it=>!it.lk&&!itOwned(it)&&itP(it)<=wallet.tk)?'inline-block':'none'}
 function refreshLocker(){cBtns.forEach((b,i)=>b.style.display=ownColor(OUT[i])?'':'none');hBtns.forEach((b,i)=>b.style.display=ownHat(i)?'':'none');kBtns.forEach((b,i)=>b.style.display=ownSkin(i)?'':'none');uBtns.forEach((b,i)=>b.style.display=ownGlid(i)?'':'none');$('cc').style.display=own.pal?'':'none'}
 function equip(it){if(it.k==="e"){const ew=[...(look.ew||EMDEF)];if(!ew.includes(it.id)){const j=ew.indexOf(null);ew[j>=0?j:7]=it.id}look.ew=ew;saveLook();renderEwEdit();renderShop();return}if(it.k==='c'){look.c=it.c;look.k=0}else if(it.k==='h'){look.h=it.i;look.k=0}else if(it.k==='u')look.u=it.i;else if(it.k==='s')look.k=it.i;pv=null;saveLook();refreshLocker();renderShop()}
 // Historique des cosmétiques (liste « ChatGPT », personnalisation) : chaque achat ou récompense est noté avec sa date
 function cosLog(e,n,k){try{const h=JSON.parse(localStorage.getItem('ie_cosh')||'[]');h.unshift({t:Date.now(),e:e||'🎁',n:String(n||'').slice(0,40),k:k||''});localStorage.setItem('ie_cosh',JSON.stringify(h.slice(0,60)))}catch(x){}}
-function buy(it){if(itOwned(it)||wallet.tk<it.p)return;wallet.tk-=it.p;cosLog(it.e||(it.k==='c'?'👕':'🎁'),it.n,'Boutique · '+it.p+' 🪙');if(it.k==="e")own.e.push(it.id);else if(it.k==="c")own.c.push(it.c);else if(it.k==='h')own.h.push(it.i);else if(it.k==='u')own.u.push(it.i);else if(it.k==='s')own.k.push(it.i);else own.pal=true;saveW();updateBal();equip(it)}
+function buy(it){const p=itP(it);if(itOwned(it)||wallet.tk<p)return;wallet.tk-=p;cosLog(it.e||(it.k==='c'?'👕':'🎁'),it.n,p?'Boutique · '+p+' 🪙':'Boutique · gratuit (jeton pirate 🏴‍☠️)');if(it.k==="e")own.e.push(it.id);else if(it.k==="c")own.c.push(it.c);else if(it.k==='h')own.h.push(it.i);else if(it.k==='u')own.u.push(it.i);else if(it.k==='s')own.k.push(it.i);else own.pal=true;saveW();updateBal();equip(it)}
 const CATS=[{k:'s',n:'Skins',e:'🦸'},{k:'c',n:'Tenues',e:'👕'},{k:'h',n:'Accessoires',e:'🎩'},{k:'u',n:'Parapluies',e:'☂️'},{k:'e',n:'Emotes',e:'💃'},{k:'p',n:'Outils',e:'🎨'}];
 const SOON=Array.from({length:6},(_,i)=>({k:'e',i,n:'Bientôt',e:'🔒',p:0,lk:1}));
 let shopCat='all';
 function renderShop(){
   const box=$('sg'),sd=$('sd'),cat=$('scat'),t=document.createElement('span');box.textContent='';sd.textContent='';cat.textContent='';
   for(const c of[{k:'all',n:'Tout',e:'🛒'},...CATS]){const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',shopCat===c.k);b.className=shopCat===c.k?'on':'';b.textContent=c.e+' '+c.n;b.onclick=()=>{shopCat=c.k;renderShop()};cat.appendChild(b)}
+  if(pirOn()){const pb=document.createElement('div');pb.className='pirb';pb.textContent='🏴‍☠️ Jeton pirate : toute la boutique est gratuite encore '+pirLeft()+' ! Ce que tu prends maintenant reste à toi.';box.appendChild(pb)}
   for(const c of CATS){
     if(shopCat!=='all'&&shopCat!==c.k)continue;
     const list=ITEMS.filter(it=>it.k===c.k).sort((a,b)=>a.p-b.p);if(!list.length)continue;
@@ -2809,15 +2817,15 @@ function renderShop(){
     h.textContent=c.e+' '+c.n;cnt.textContent=list.filter(itOwned).length+' / '+list.length+' possédés';h.appendChild(cnt);box.append(h,g);
     for(const it of list){const b=document.createElement('button'),ic=document.createElement('span'),nm=document.createElement('span'),pr=document.createElement('span'),o=!it.lk&&itOwned(it);
       b.type='button';b.className='card2'+(sel===it?' on':'')+(o?' own':'')+(it.k==='s'?' sk':'')+(it.lk?' lock':'');ic.className='ic';if(it.c)ic.style.background=it.c;else ic.textContent=it.e;
-      nm.textContent=it.n;pr.className='pr';pr.textContent=it.lk?'Bientôt':o?'✔ Possédé':'🪙 '+it.p;
+      nm.textContent=it.n;pr.className='pr';pr.textContent=it.lk?'Bientôt':o?'✔ Possédé':itP(it)?'🪙 '+it.p:'🏴‍☠️ Gratuit';
       b.style.borderColor=RAR[itRar(it)].c;b.style.setProperty('--rc',RAR[itRar(it)].c);b.classList.add('r'+itRar(it));b.title=RAR[itRar(it)].n;b.append(ic,nm,pr);b.onclick=()=>{sel=it;if(it.k==="e")previewEmote(it.id);pv=it.k==='c'?{c:it.c,k:0}:it.k==='h'?{h:it.i,k:0}:it.k==='u'?{u:it.i}:it.k==='s'?{k:it.i}:null;renderShop()};g.appendChild(b)}
   }
   if(!sel){t.textContent="Choisis un objet pour l'essayer sur ton héros.";sd.appendChild(t);return}
   if(sel.lk){t.textContent='De nouvelles emotes arrivent bientôt dans la boutique.';sd.appendChild(t);return}
-  const o=itOwned(sel),b=document.createElement('button');b.type='button';t.textContent=sel.n+' · '+RAR[itRar(sel)].n+(o?' : déjà à toi':' : 🪙 '+sel.p);
+  const o=itOwned(sel),b=document.createElement('button');b.type='button';t.textContent=sel.n+' · '+RAR[itRar(sel)].n+(o?' : déjà à toi':itP(sel)?' : 🪙 '+sel.p:' : gratuit grâce au jeton pirate 🏴‍☠️');
   if(o){b.textContent=sel.k==="e"?((look.ew||EMDEF).includes(sel.id)?"Déjà dans ta roue":"Mettre dans la roue"):"Équiper";b.onclick=()=>equip(sel)}
-  else if(wallet.tk>=sel.p){b.textContent='Acheter · 🪙 '+sel.p;b.onclick=()=>buy(sel)}
-  else{b.textContent='Il te manque '+(sel.p-wallet.tk)+' 🪙';b.disabled=true}
+  else if(wallet.tk>=itP(sel)){b.textContent=itP(sel)?'Acheter · 🪙 '+sel.p:'Prendre gratuitement 🏴‍☠️';b.onclick=()=>buy(sel)}
+  else{b.textContent='Il te manque '+(itP(sel)-wallet.tk)+' 🪙';b.disabled=true}
   sd.appendChild(t);sd.appendChild(b);
 }
 function showTab(t){$("ov").className="t-"+t;if(t==="friends")refreshFriends();for(const x of["play","locker","shop","pass","quests","friends"])$('tab-'+x).className='tab'+(x===t?' on':'');pv=null;sel=null;bpSel=null;if(t==='shop')renderShop();if(t==='pass'||t==='quests'){bpRoll();renderBP()}}
