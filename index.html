@@ -1504,7 +1504,7 @@ const inCell=(o,x,y)=>x>=o.x&&x<=o.x+WS&&y>=o.y&&y<=o.y+WS;
 function stH(s,x,y){const u=(x-s.x)/WS,v=(y-s.y)/WS,t=[u,v,1-u,1-v][s.d];return s.b+Math.max(0,Math.min(1,t))*WS}
 function floorAt(e){
   let f=0;
-  wNear(e.x,e.y,w=>{const top=w.b+WS;if(top>f&&top<=e.z+STEP&&Math.hypot(e.x-Math.max(w.x,Math.min(e.x,w.x+WS)),e.y-Math.max(w.y,Math.min(e.y,w.y+WS)))<e.r*.7)f=top});
+  wNear(e.x,e.y,w=>{const top=w.b+WS,[x0,y0,x1,y1]=wBox(w);if(top>f&&top<=e.z+STEP&&Math.hypot(e.x-Math.max(x0,Math.min(e.x,x1)),e.y-Math.max(y0,Math.min(e.y,y1)))<e.r*.7)f=top});
   for(const s of stairs)if(inCell(s,e.x,e.y)){const h=stH(s,e.x,e.y);if(h>f&&h<=e.z+STEP)f=h}
   for(const s of slabs)if(inCell(s,e.x,e.y)){const h=slH(s,e.x,e.y);if(h>f&&h<=e.z+STEP)f=h}
   return f;
@@ -1576,7 +1576,7 @@ function swing(){
   shoot(P,P.a,WEAPONS[4],0,4);const hx=P.x+Math.cos(P.a)*34,hy=P.y+Math.sin(P.a)*34;if(P.z<10&&digTry(hx,hy))return;
   const t=P.z<60&&trees.find(t=>Math.hypot(t.x-hx,t.y-hy)<t.r+18);
   if(t){t.hp--;P.wood=Math.min(999,P.wood+8);qEv('wood',8);smAdd('wood',8,300,'buche');t.rz=.08;setTree(t);setTimeout(()=>{t.rz=0;setTree(t)},80);impact(t.x,t.y,30,0xd9a066);sfx("chop");if(t.hp<=0){trees.splice(trees.indexOf(t),1);const g=TH(t.x,t.y);for(let i=0;i<26;i++)pt(PF,t.x+rnd(-30,30),g+rnd(40,110),t.y+rnd(-30,30),rnd(-70,70),rnd(0,90),rnd(-70,70),rnd(.6,1.3),rnd(4,8),TSP[t.sp].c[0],{g:220,sq:1,fl:g+1});debris(t.x,t.y,20,0x6b4423,5)}return}
-  const w=(wgrid.get(wKey(Math.floor(hx/WS)*WS,Math.floor(hy/WS)*WS))||[]).find(w=>P.z+30>=w.b&&P.z+30<=w.b+WS&&!wHole(w,hx,hy,P.z+30-w.b));if(w){sfx("thud");if(!w.m){P.stone=Math.min(999,(P.stone|0)+5);impact(hx,hy,P.z+30,0xcfc6b8)}return}
+  const w=(wgrid.get(wKey(Math.floor(hx/WS)*WS,Math.floor(hy/WS)*WS))||[]).find(w=>P.z+30>=w.b&&P.z+30<=w.b+WS&&(!w.th||wAt(w,hx,hy,22))&&!wHole(w,hx,hy,P.z+30-w.b));if(w){sfx("thud");if(!w.m){P.stone=Math.min(999,(P.stone|0)+5);impact(hx,hy,P.z+30,0xcfc6b8)}return}
   const cr=P.z<40&&cars.find(c=>Math.hypot(c.x-hx,c.y-hy)<48);if(cr){sfx("thud");P.metal=Math.min(999,(P.metal|0)+5);sparks(hx,hy,P.z+24,0xdfe8f2)}
 }
 const aimDir=new THREE.Vector3();
@@ -1970,11 +1970,11 @@ function useGad(){if(!P||!P.inv)return;if(!P.inv[P.gk])gadNext();const k=P.gk;if
   gadUse1(k)}
 // Grappin : on suit la visée par petits pas jusqu'à toucher un mur, un obstacle ou le sol (720 au plus).
 function grpCast(){const d=gAim(),h0=WY(P.x,P.y,P.z)+40;for(let s=30;s<=720;s+=14){const x=P.x+d.x*s,y=P.y+d.y*s,z=h0+d.z*s-TH(x,y);if(x<20||y<20||x>M-20||y>M-20)return null;
-  if(z<=2)return{x,y,z:0};let hit=false;for(const w of wgrid.get(wKey(Math.floor(x/WS)*WS,Math.floor(y/WS)*WS))||[])if(z>=w.b&&z<=w.b+WS)hit=true;
+  if(z<=2)return{x,y,z:0};let hit=false;for(const w of wgrid.get(wKey(Math.floor(x/WS)*WS,Math.floor(y/WS)*WS))||[])if(z>=w.b&&z<=w.b+WS&&(!w.th||wAt(w,x,y,6)))hit=true;
   if(!hit)for(const q of solGrid.get(tKey(x,y))||[])if(z<q.h&&Math.hypot(x-q.x,y-q.y)<q.r)hit=true;if(hit)return{x:x-d.x*20,y:y-d.y*20,z:Math.max(0,z)}}return null}
 // Bouclier déployable : 3 murs de métal devant soi (celui d'en face et ses deux voisins), envoyés aux autres comme une construction.
 function depShield(){const a=Math.round(P.a/(Math.PI/2))*(Math.PI/2),fx=Math.round(Math.cos(a)),fy=Math.round(Math.sin(a)),cx=Math.floor((P.x+fx*70)/WS)*WS,cy=Math.floor((P.y+fy*70)/WS)*WS,b=Math.max(0,Math.min(TOPB,Math.round(P.z/WS)*WS));let n=0;
-  for(const o of [0,-1,1]){const gx=cx+fy*o*WS,gy=cy+fx*o*WS;if(taken(gx,gy,b,'w')||(P.x>gx-P.r&&P.x<gx+WS+P.r&&P.y>gy-P.r&&P.y<gy+WS+P.r))continue;addWall(gx,gy,b,2);n++;if(room)room.emit('wall',{x:gx,y:gy,b,m:2}).catch(()=>{})}
+  const sp=wallSpot(P.x,P.y,a);for(const o of [0,-1,1]){const gx=sp.gx+(sp.ax?0:o*WS),gy=sp.gy+(sp.ax?o*WS:0),q={x:gx,y:gy,th:1,ax:sp.ax,sd:sp.sd};if(taken(gx,gy,b,'w')||wAt(q,P.x,P.y,P.r))continue;addWall(gx,gy,b,2,sp);n++;if(room)room.emit('wall',{x:gx,y:gy,b,m:2,a:sp.ax,sd:sp.sd}).catch(()=>{})}
   if(!n){feed('🛡️ Pas de place devant toi');return false}sfx('build');return true}
 const gMine=new THREE.CylinderGeometry(7,8,3,12),mMine=L(0x7a2a2a),mIce=new THREE.MeshBasicMaterial({color:0xbfefff}),mGrav=new THREE.MeshBasicMaterial({color:0x9b5cff});
 function gadThrow(k){const dx=-Math.sin(yaw),dy=-Math.cos(yaw),c=Math.cos(pitch*.8),h=WY(P.x,P.y,P.z)+45,m=new THREE.Mesh(gGren,k==='ic'?mIce:mGrav);
@@ -2035,7 +2035,7 @@ function boomBld(x,y,h){const R=GREN_R,D=160,gx=Math.floor(x/WS),gy=Math.floor(y
   for(const s of [...slabs]){const v=dm(s.x+WS/2,s.y+WS/2,TH(s.x,s.y)+s.b);if(v)slabHit(s,v)}}
 // Mur ou obstacle collé au joueur (pour le saut mural et l'escalade) : renvoie la direction qui s'en éloigne.
 function wallN(e){const z=e.z||0;let bx=0,by=0,bd=e.r+8;
-  wNear(e.x,e.y,w=>{if(z+50<w.b||z>w.b+WS-6)return;const cx=Math.max(w.x,Math.min(e.x,w.x+WS)),cy=Math.max(w.y,Math.min(e.y,w.y+WS)),d=Math.hypot(e.x-cx,e.y-cy);if(d<bd&&d>0){bd=d;bx=(e.x-cx)/d;by=(e.y-cy)/d}});
+  wNear(e.x,e.y,w=>{if(z+50<w.b||z>w.b+WS-6)return;const[x0,y0,x1,y1]=wBox(w),cx=Math.max(x0,Math.min(e.x,x1)),cy=Math.max(y0,Math.min(e.y,y1)),d=Math.hypot(e.x-cx,e.y-cy);if(d<bd&&d>0){bd=d;bx=(e.x-cx)/d;by=(e.y-cy)/d}});
   const tx=Math.floor(e.x/TC),ty=Math.floor(e.y/TC);for(let i=tx-1;i<=tx+1;i++)for(let j=ty-1;j<=ty+1;j++)for(const q of solGrid.get(i*1e4+j)||[]){if(z>=q.h-6)continue;const c=Math.hypot(e.x-q.x,e.y-q.y),d=c-q.r;if(d<bd&&c>0){bd=d;bx=(e.x-q.x)/c;by=(e.y-q.y)/c}}
   return bx||by?{x:bx,y:by}:null}
 // Mannequins d'entraînement sur l'île de départ : ils encaissent sans tomber et affichent les dégâts (cumul sur 2 s).
@@ -2109,6 +2109,23 @@ const signMat=new Map();function signM(t){if(!signMat.has(t)){const c=document.c
 const gSign=new THREE.PlaneGeometry(70,18),SIDE_R=[Math.PI,Math.PI/2,0,-Math.PI/2],SIDE_X=[0,1,0,-1],SIDE_Z=[-1,0,1,0];
 function hideInst(m,i){_td.position.set(0,-999,0);_td.rotation.set(0,0,0);_td.scale.setScalar(0);_td.updateMatrix();m.setMatrixAt(i,_td.matrix);m.instanceMatrix.needsUpdate=true}
 let wgrid=new Map(),blds=[];const wKey=(gx,gy)=>Math.round(gx/WS)*1e4+Math.round(gy/WS);
+// Murs fins (gros chantier d'Alae Ait Ali : « fais des murs, pas des blocs ») : un mur construit par un joueur est un panneau
+// de WT d'épaisseur posé sur un bord de sa case (w.th=1). w.ax=1 : panneau perpendiculaire à x (on le traverse dans le sens x) ;
+// w.sd=-1 : sur le bord bas de la case, +1 : sur le bord haut. Les murs des maisons de la carte restent des blocs pleins.
+const WT=10,wPl=w=>w.ax?(w.sd<0?w.x:w.x+WS):(w.sd<0?w.y:w.y+WS);
+function wBox(w){if(!w.th)return[w.x,w.y,w.x+WS,w.y+WS];const p=wPl(w),h=WT/2;return w.ax?[p-h,w.y,p+h,w.y+WS]:[w.x,p-h,w.x+WS,p+h]}
+const wAt=(w,x,y,m)=>{const[a,b,c,d]=wBox(w);return x>=a-m&&x<=c+m&&y>=b-m&&y<=d+m};
+// Une balle allant de (x0,y0) à (x1,y1) à la hauteur z traverse-t-elle ce mur (hors porte/fenêtre) ?
+function wSeg(w,x0,y0,x1,y1,z){if(z<w.b||z>w.b+WS)return false;if(!w.th)return inCell(w,x1,y1)&&!wHole(w,x1,y1,z-w.b);
+  const p=wPl(w),h=WT/2,a0=w.ax?x0:y0,a1=w.ax?x1:y1;if((a0-p>h&&a1-p>h)||(a0-p<-h&&a1-p<-h))return false;
+  const t=a0===a1?1:Math.max(0,Math.min(1,(a0-p)/(a0-a1))),cx=x0+(x1-x0)*t,cy=y0+(y1-y0)*t;if(!wAt(w,cx,cy,.5))return false;return!wHole(w,cx,cy,z-w.b)}
+function wSegAny(x0,y0,x1,y1,z){const k1=wKey(Math.floor(x1/WS)*WS,Math.floor(y1/WS)*WS),k0=wKey(Math.floor(x0/WS)*WS,Math.floor(y0/WS)*WS);
+  for(const k of k0===k1?[k1]:[k1,k0])for(const w of wgrid.get(k)||[])if(wSeg(w,x0,y0,x1,y1,z))return w;return null}
+// Où poser un mur fin en visant dans la direction a depuis (x,y) : sur la prochaine ligne de la grille, à 20 au moins devant soi.
+function wallSpot(x,y,a){const c=Math.cos(a),s=Math.sin(a),ax=Math.abs(c)>=Math.abs(s)?1:0;let gx,gy,sd;
+  if(ax){const l=c>0?Math.ceil((x+20)/WS)*WS:Math.floor((x-20)/WS)*WS;gx=c>0?l:l-WS;sd=c>0?-1:1;gy=Math.floor((y+s*40)/WS)*WS}
+  else{const l=s>0?Math.ceil((y+20)/WS)*WS:Math.floor((y-20)/WS)*WS;gy=s>0?l:l-WS;sd=s>0?-1:1;gx=Math.floor((x+c*40)/WS)*WS}
+  return{gx,gy,ax,sd}}
 function wPut(w){walls.push(w);const k=wKey(w.x,w.y);(wgrid.get(k)||wgrid.set(k,[]).get(k)).push(w)}
 function wNear(x,y,f){const cx=Math.floor(x/WS),cy=Math.floor(y/WS);for(let i=cx-1;i<=cx+1;i++)for(let j=cy-1;j<=cy+1;j++){const a=wgrid.get(i*1e4+j);if(a)for(const w of a)f(w)}}
 function wInst(w){const s=w.hp>0?.4+.6*w.hp/w.mh:0;_td.position.set(w.x+WS/2,w.hg+w.b+30*s,w.y+WS/2);_td.rotation.set(0,0,0);_td.scale.set(s?1:0,s,s?1:0);_td.updateMatrix();w.cm.setMatrixAt(w.ci,_td.matrix);w.cm.instanceMatrix.needsUpdate=true}
@@ -2147,22 +2164,33 @@ function buildings(){
 }
 const inBld=(x,y,m)=>blds.some(b=>x>b.x-m&&x<b.x+b.s+m&&y>b.y-m&&y<b.y+b.s+m);
 let pops=[],rags=[];
-function addWall(gx,gy,b,mt){mt=mt|0;const m=new THREE.Mesh(gWall,BMAT[mt].mw),hg=TH(gx+WS/2,gy+WS/2),w={x:gx,y:gy,b,hp:150,mh:150,m,hg,mat:mt,col:BMAT[mt].c,isW:1};grow(w,[[m,BMAT[mt].mw]]);m.castShadow=m.receiveShadow=true;m.position.set(gx+WS/2,hg+b+30,gy+WS/2);m.scale.y=.01;dyn.add(m);wPut(w);pops.push({m,w,t:0});if(near(gx,gy))for(let i=0;i<8;i++)pt(PF,gx+rnd(0,WS),hg+b+2,gy+rnd(0,WS),rnd(-30,30),rnd(10,40),rnd(-30,30),.5,rnd(10,18),0xd9c7a0,{gr:.8,a:.5})}
+function addWall(gx,gy,b,mt,o){mt=mt|0;const th=!!o,m=new THREE.Mesh(th?gWallT:gWall,BMAT[mt].mw),w={x:gx,y:gy,b,hp:150,mh:150,m,mat:mt,col:BMAT[mt].c,isW:1};if(th){w.th=1;w.ax=o.ax?1:0;w.sd=o.sd<0?-1:1}
+  const cx=th&&w.ax?wPl(w):gx+WS/2,cz=th&&!w.ax?wPl(w):gy+WS/2,hg=w.hg=TH(cx,cz);grow(w,[[m,BMAT[mt].mw]]);m.castShadow=m.receiveShadow=true;m.position.set(cx,hg+b+30,cz);if(th)m.rotation.y=w.ax?Math.PI/2:0;m.scale.y=.01;dyn.add(m);wPut(w);pops.push({m,w,t:0});if(near(gx,gy))for(let i=0;i<8;i++)pt(PF,gx+rnd(0,WS),hg+b+2,gy+rnd(0,WS),rnd(-30,30),rnd(10,40),rnd(-30,30),.5,rnd(10,18),0xd9c7a0,{gr:.8,a:.5})}
 // Édition des constructions (demande d'Amine Annedam) : touche Y en visant un de ses murs → porte → fenêtre → mur plein.
 // Le trou fait 36 de large au milieu du bloc ; w.ax=1 si on passe dans le sens x. Les balles, la pioche et la caméra passent par le trou.
-function edGeo(list){const pos=[],nor=[],uv=[];for(const[x0,x1,y0,y1]of list){const g=new THREE.BoxGeometry(x1-x0,y1-y0,WS).toNonIndexed();g.translate((x0+x1)/2,(y0+y1)/2-30,0);pos.push(...g.attributes.position.array);nor.push(...g.attributes.normal.array);uv.push(...g.attributes.uv.array)}
+function edGeo(list,dp){const pos=[],nor=[],uv=[];for(const[x0,x1,y0,y1]of list){const g=new THREE.BoxGeometry(x1-x0,y1-y0,dp||WS).toNonIndexed();g.translate((x0+x1)/2,(y0+y1)/2-30,0);pos.push(...g.attributes.position.array);nor.push(...g.attributes.normal.array);uv.push(...g.attributes.uv.array)}
   const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));return g}
 const gEd=[null,edGeo([[-30,-18,0,60],[18,30,0,60],[-18,18,52,60]]),edGeo([[-30,-18,0,60],[18,30,0,60],[-18,18,0,22],[-18,18,46,60]])],ED_N=['Mur plein','Porte','Fenêtre'];
+const gWallT=new THREE.BoxGeometry(WS,60,WT),gEdT=[null,edGeo([[-30,-18,0,60],[18,30,0,60],[-18,18,52,60]],WT),edGeo([[-30,-18,0,60],[18,30,0,60],[-18,18,0,22],[-18,18,46,60]],WT)];
 const wHole=(w,x,y,h)=>{if(!w.ed)return false;const u=w.ax?y-w.y:x-w.x;return u>12&&u<48&&(w.ed===1?h<52:h>22&&h<46)};
-const wRects=w=>w.ed!==1?[[w.x,w.y,w.x+WS,w.y+WS]]:w.ax?[[w.x,w.y,w.x+WS,w.y+12],[w.x,w.y+48,w.x+WS,w.y+WS]]:[[w.x,w.y,w.x+12,w.y+WS],[w.x+48,w.y,w.x+WS,w.y+WS]];
-function wEdit(w,ed,ax){if(!w.m)return;w.ed=ed;w.ax=ax;w.m.geometry=ed?gEd[ed]:gWall;w.m.rotation.y=ax?Math.PI/2:0}
+const wRects=w=>w.th?(w.ed!==1?[wBox(w)]:(([a,b,c,d])=>w.ax?[[a,b,c,b+12],[a,b+48,c,d]]:[[a,b,a+12,d],[a+48,b,c,d]])(wBox(w))):w.ed!==1?[[w.x,w.y,w.x+WS,w.y+WS]]:w.ax?[[w.x,w.y,w.x+WS,w.y+12],[w.x,w.y+48,w.x+WS,w.y+WS]]:[[w.x,w.y,w.x+12,w.y+WS],[w.x+48,w.y,w.x+WS,w.y+WS]];
+function wEdit(w,ed,ax){if(!w.m)return;w.ed=ed;if(w.th){w.m.geometry=ed?gEdT[ed]:gWallT;return}w.ax=ax;w.m.geometry=ed?gEd[ed]:gWall;w.m.rotation.y=ax?Math.PI/2:0}
 // Mur visé (devant le joueur, à sa hauteur) : sert à l'édition et à l'aide « Y : éditer » qui s'affiche quand on vise un de ses murs.
-function edFind(){if(!run||!P||P.drive||P.knocked||(P.mode!=="ground"&&P.mode!=="island"))return null;const h=P.z+30;let w=null;
-  for(let s=15;s<=95&&!w;s+=10){const x=P.x+Math.cos(P.a)*s,y=P.y+Math.sin(P.a)*s;w=(wgrid.get(wKey(Math.floor(x/WS)*WS,Math.floor(y/WS)*WS))||[]).find(w=>w.isW&&w.m&&w.hp>0&&h>=w.b-10&&h<=w.b+WS+10)||null}return w}
+// On suit la visée (avec la hauteur, pour viser un sol ou un toit) et on prend la première pièce construite rencontrée.
+function edFind(){if(!run||!P||P.drive||P.knocked||(P.mode!=="ground"&&P.mode!=="island"))return null;const A=gAim(),l=Math.hypot(A.x,A.y)||1,c=Math.cos(P.a),s_=Math.sin(P.a),dz=A.z/l;
+  for(let s=12;s<=110;s+=6){const x=P.x+c*s,y=P.y+s_*s,h=P.z+40+dz*s;
+    const w=(wgrid.get(wKey(Math.floor(x/WS)*WS,Math.floor(y/WS)*WS))||[]).find(w=>w.isW&&w.m&&w.hp>0&&h>=w.b-6&&h<=w.b+WS+6&&(!w.th||wAt(w,x,y,9)));if(w){w.pk='w';return w}
+    const st=stairs.find(q=>q.hp>0&&inCell(q,x,y)&&h>=q.b-6&&h<=stH(q,x,y)+12);if(st){st.pk='s';return st}
+    const sl=slabs.find(q=>q.hp>0&&inCell(q,x,y)&&h>=q.b-8&&h<=(q.k==='r'&&!q.ed?q.b+WS/2:q.b+4)+10);if(sl){sl.pk=sl.k;return sl}}
+  return null}
+const edLab=o=>o.pk==='w'?(o.ed===1?'en fenêtre':o.ed===2?'refermer':'faire une porte'):o.pk==='s'?'tourner l’escalier':o.pk==='f'?(o.ed?'refermer la trappe':'ouvrir une trappe'):(o.ed?'remettre le toit en pointe':'mettre le toit à plat');
 function editTry(){if(!run||!P||P.drive||P.knocked||(P.mode!=="ground"&&P.mode!=="island"))return;const w=edFind();
-  if(!w)return feed("✏️ Vise un de tes murs pour l'éditer (touche Y)");if(!w.own)return feed("✏️ Tu ne peux éditer que tes propres constructions");
-  const ed=((w.ed|0)+1)%3,ax=w.ed?w.ax:Math.abs(Math.cos(P.a))>Math.abs(Math.sin(P.a))?1:0;
-  if(ed!==1&&P.x>w.x-P.r&&P.x<w.x+WS+P.r&&P.y>w.y-P.r&&P.y<w.y+WS+P.r&&P.z<w.b+WS&&P.z+50>w.b)return feed("✏️ Sors de la porte avant de la refermer");
+  if(!w)return feed("✏️ Vise une de tes constructions pour l'éditer (touche Y)");if(!w.own)return feed("✏️ Tu ne peux éditer que tes propres constructions");
+  const K=IS_TOUCH?'✏️':'Y';
+  if(w.pk==='s'){stEdit(w,w.d+1);sfx("build");feed("✏️ Escalier tourné · encore "+K+" pour le tourner encore");if(room)room.emit('wall',{x:w.x,y:w.y,b:w.b,e:w.d,k:'s'}).catch(()=>{});return true}
+  if(w.pk==='f'||w.pk==='r'){slEdit(w,!w.ed);sfx("build");feed("✏️ "+(w.k==='f'?(w.ed?'Trappe ouverte':'Sol refermé'):(w.ed?'Toit à plat':'Toit en pointe'))+" · encore "+K+" pour revenir");if(room)room.emit('wall',{x:w.x,y:w.y,b:w.b,e:w.ed,k:w.k}).catch(()=>{});return true}
+  const ed=((w.ed|0)+1)%3,ax=w.th||w.ed?w.ax:Math.abs(Math.cos(P.a))>Math.abs(Math.sin(P.a))?1:0;
+  if(ed!==1&&(w.th?wAt(w,P.x,P.y,P.r):P.x>w.x-P.r&&P.x<w.x+WS+P.r&&P.y>w.y-P.r&&P.y<w.y+WS+P.r)&&P.z<w.b+WS&&P.z+50>w.b)return feed("✏️ Sors de la porte avant de la refermer");
   wEdit(w,ed,ax);sfx("build");feed("✏️ "+ED_N[ed]+(ed===2?' · encore '+(IS_TOUCH?'✏️':'Y')+' pour remettre le mur plein':' · encore '+(IS_TOUCH?'✏️':'Y')+' pour '+ED_N[ed+1].toLowerCase()));if(room)room.emit('wall',{x:w.x,y:w.y,b:w.b,e:ed,a:ax}).catch(()=>{});return true}
 function addStair(gx,gy,b,d,mt){mt=mt|0;const M_=BMAT[mt],parts=[];
   const g=new THREE.Group(),pl=new THREE.Mesh(gPlank,M_.mw);pl.rotation.z=Math.PI/4;pl.position.y=WS/2-2;g.add(pl);parts.push([pl,M_.mw]);
@@ -2171,14 +2199,19 @@ function addStair(gx,gy,b,d,mt){mt=mt|0;const M_=BMAT[mt],parts=[];
 }
 // Sol (k='f') : dalle à hauteur b ; toit en pente (k='r') : pyramide posée à b, sommet à b + WS/2. On marche sur les deux.
 let slabs=[],growing=[];
-const slH=(s,x,y)=>s.k==='f'?s.b+4:s.b+WS/2*(1-2*Math.max(Math.abs((x-s.x)/WS-.5),Math.abs((y-s.y)/WS-.5)));
+const slH=(s,x,y)=>s.ed&&s.k==='f'&&Math.abs((x-s.x)/WS-.5)<.32&&Math.abs((y-s.y)/WS-.5)<.32?-1e9:s.k==='f'||s.ed?s.b+4:s.b+WS/2*(1-2*Math.max(Math.abs((x-s.x)/WS-.5),Math.abs((y-s.y)/WS-.5)));
 function addSlab(gx,gy,b,k,mt){mt=mt|0;const M_=BMAT[mt],m=new THREE.Mesh(k==='f'?gFloor:gRoof,M_.mw),hg=TH(gx+WS/2,gy+WS/2);m.position.set(gx+WS/2,hg+b+(k==='f'?2:WS/4),gy+WS/2);m.castShadow=m.receiveShadow=true;m.scale.setScalar(.01);dyn.add(m);
   const o={x:gx,y:gy,b,k,m,mat:mt};slabs.push(o);grow(o,[[m,M_.mw]]);pops.push({m,t:0})}
+// Edits (Y) des autres pièces : escalier → il tourne d'un quart de tour ; sol → trappe ouverte au milieu (on tombe ou on saute
+// à travers) ; toit → mis à plat (on peut marcher dessus). Encore Y pour revenir comme avant.
+const gFloorH=edGeo([[-30,30,0,11],[-30,30,49,60],[-30,-19,11,49],[19,30,11,49]],4);gFloorH.rotateX(-Math.PI/2);
+function stEdit(s,d){s.d=d&3;s.m.rotation.y=-s.d*Math.PI/2}
+function slEdit(o,ed){o.ed=ed?1:0;const hg=TH(o.x+WS/2,o.y+WS/2);o.m.geometry=o.k==='f'?(o.ed?gFloorH:gFloor):(o.ed?gFloor:gRoof);o.m.position.y=hg+o.b+(o.k==='f'||o.ed?2:WS/4)}
 function slabHit(o,d){o.hp-=d;if(o.hp>0)return;slabs.splice(slabs.indexOf(o),1);dyn.remove(o.m);debris(o.x+WS/2,o.y+WS/2,o.b,BMAT[o.mat].c,6);sfx('thud',0,Math.hypot(o.x-P.x,o.y-P.y))}
 function grow(o,parts){const M_=BMAT[o.mat|0];o.mh=M_.hp;o.hp=o.mh*.1;o.age=0;o.parts=parts;for(const[m]of parts)m.material=M_.mg;growing.push(o)}
 function growTick(dt){for(let i=growing.length-1;i>=0;i--){const o=growing[i],M_=BMAT[o.mat|0];if(o.hp<=0){growing.splice(i,1);continue}o.age+=dt;o.hp=Math.min(o.mh,o.hp+o.mh*.9*dt/M_.t);
   if(o.isW&&o.m){o.m.scale.y=.4+.6*o.hp/o.mh;o.m.position.y=o.hg+o.b+30*o.m.scale.y}if(o.age>=M_.t){for(const[m,f]of o.parts)m.material=f;growing.splice(i,1)}}}
-const taken=(gx,gy,b,k)=>(wgrid.get(wKey(gx,gy))||[]).some(w=>w.b===b)||(k==='f'||k==='r'?slabs.some(s=>s.x===gx&&s.y===gy&&s.b===b&&s.k===k):stairs.some(s=>s.x===gx&&s.y===gy&&s.b===b));
+const taken=(gx,gy,b,k)=>(wgrid.get(wKey(gx,gy))||[]).some(w=>w.b===b&&(!w.th||!k||k==="w"))||(k==='f'||k==='r'?slabs.some(s=>s.x===gx&&s.y===gy&&s.b===b&&s.k===k):stairs.some(s=>s.x===gx&&s.y===gy&&s.b===b));
 const lvl=o=>Math.max(0,Math.min(TOPB,Math.floor((P.z+o)/WS)*WS));
 // kind : 'w' mur, 's' escalier, 'f' sol, 'r' toit en pente ; matériau choisi avec X (P.bm).
 let bmT=0;function bMat(){if(!P)return;P.bm=((P.bm|0)+1)%3;const M_=BMAT[P.bm];feed(M_.e+" Construction en "+M_.n.toLowerCase()+" : "+M_.hp+" PV, "+M_.t+" s");sfx("pickup")}
@@ -2191,20 +2224,21 @@ function build(kind,dry){
   let gx=Math.floor((P.x+Math.cos(P.a)*50)/WS)*WS,gy=Math.floor((P.y+Math.sin(P.a)*50)/WS)*WS,b=lvl(10);
   if(kind==='f')b=Math.max(0,Math.min(TOPB,Math.round(P.z/WS)*WS));else if(kind==='r')b=Math.min(TOPB,lvl(10)+WS);
   if(on){gx=on.x+[WS,0,-WS,0][d];gy=on.y+[0,WS,0,-WS][d];b=Math.min(TOPB,on.b+WS)}
-  const mine=P.x>gx-P.r&&P.x<gx+WS+P.r&&P.y>gy-P.r&&P.y<gy+WS+P.r;
-  if(dry)return{gx,gy,b,d,kind,bad:poor||taken(gx,gy,b,kind)||(kind==='w'&&mine&&P.z<b+WS&&P.z+50>b)};// aperçu : où la pièce irait
+  let ws=null;if(kind==='w'){ws=wallSpot(P.x,P.y,P.a);gx=ws.gx;gy=ws.gy}
+  const mine=ws?wAt({x:gx,y:gy,th:1,ax:ws.ax,sd:ws.sd},P.x,P.y,P.r):P.x>gx-P.r&&P.x<gx+WS+P.r&&P.y>gy-P.r&&P.y<gy+WS+P.r;
+  if(dry)return{gx,gy,b,d,kind,ax:ws&&ws.ax,sd:ws&&ws.sd,bad:poor||taken(gx,gy,b,kind)||(kind==='w'&&mine&&P.z<b+WS&&P.z+50>b)};// aperçu : où la pièce irait
   if(taken(gx,gy,b,kind))return;
   if(slab){
-    addSlab(gx,gy,b,kind,mt);
+    addSlab(gx,gy,b,kind,mt);slabs[slabs.length-1].own=1;
     if(room)room.emit('wall',{x:gx,y:gy,b,k:kind,m:mt}).catch(()=>{});
   }else if(stair){
-    addStair(gx,gy,b,d,mt);
+    addStair(gx,gy,b,d,mt);stairs[stairs.length-1].own=1;
     if(inCell({x:gx,y:gy},P.x,P.y)){const h=stH(stairs[stairs.length-1],P.x,P.y);if(h>P.z){P.z=h;P.vz=0}}
     if(room)room.emit('wall',{x:gx,y:gy,b,d,s:1,m:mt}).catch(()=>{});
   }else{
     if(mine&&P.z<b+WS&&P.z+50>b)return;
-    addWall(gx,gy,b,mt);walls[walls.length-1].own=1;
-    if(room)room.emit('wall',{x:gx,y:gy,b,m:mt}).catch(()=>{});
+    addWall(gx,gy,b,mt,ws);walls[walls.length-1].own=1;
+    if(room)room.emit('wall',{x:gx,y:gy,b,m:mt,a:ws.ax,sd:ws.sd}).catch(()=>{});
   }
   P[M_.r]-=10;sfx("build");qEv('build');return true;
 }
@@ -2217,9 +2251,9 @@ function bRelease(code){if(!bHold||bHold.code!==code)return;const k=bHold.kind;b
 function bTick(dt){if(!bHold)return;if(!run||!keys[bHold.code]){bHold=null;ghostHide();return}
   if(CFG.bprev){ghostShow(build(bHold.kind,true));return}if((bHold.t+=dt)>=.09){bHold.t=0;build(bHold.kind)}}
 function ghostShow(t){if(!t)return ghostHide();let g=bGhost[t.kind];
-  if(!g){if(t.kind==='s'){g=new THREE.Group();const pl=new THREE.Mesh(gPlank,mGhOk);pl.rotation.z=Math.PI/4;pl.position.y=WS/2-2;g.add(pl)}else g=new THREE.Mesh(t.kind==='w'?gWall:t.kind==='f'?gFloor:gRoof,mGhOk);bGhost[t.kind]=g}
+  if(!g){if(t.kind==='s'){g=new THREE.Group();const pl=new THREE.Mesh(gPlank,mGhOk);pl.rotation.z=Math.PI/4;pl.position.y=WS/2-2;g.add(pl)}else g=new THREE.Mesh(t.kind==='w'?gWallT:t.kind==='f'?gFloor:gRoof,mGhOk);bGhost[t.kind]=g}
   if(g.parent!==dyn)dyn.add(g);for(const k in bGhost)bGhost[k].visible=k===t.kind;const hg=TH(t.gx+WS/2,t.gy+WS/2),m=t.bad?mGhNo:mGhOk;g.traverse(o=>{if(o.isMesh)o.material=m});
-  if(t.kind==='s'){g.position.set(t.gx+WS/2,hg+t.b,t.gy+WS/2);g.rotation.y=-t.d*Math.PI/2}else g.position.set(t.gx+WS/2,hg+t.b+(t.kind==='w'?30:t.kind==='f'?2:WS/4),t.gy+WS/2)}
+  if(t.kind==='s'){g.position.set(t.gx+WS/2,hg+t.b,t.gy+WS/2);g.rotation.y=-t.d*Math.PI/2}else if(t.kind==='w'){const o={x:t.gx,y:t.gy,ax:t.ax,sd:t.sd},px=o.ax?wPl(o):t.gx+WS/2,pz=o.ax?t.gy+WS/2:wPl(o);g.position.set(px,TH(px,pz)+t.b+30,pz);g.rotation.y=o.ax?Math.PI/2:0}else g.position.set(t.gx+WS/2,hg+t.b+(t.kind==='w'?30:t.kind==='f'?2:WS/4),t.gy+WS/2)}
 function ghostHide(){for(const k in bGhost)bGhost[k].visible=false}
 function hit(e,dmg){if(e===P){if(P.mode==="island")return;P.hurtAt=gnow();let d=dmg;if(P.bub&&P.bub.t>gnow()&&P.bub.hp>0){const a=Math.min(P.bub.hp,d);P.bub.hp-=a;d-=a;if(P.bub.hp<=0){P.bub=null;sfx('thud');feed('🫧 Ta bulle a éclaté')}}if(P.sh>0){const a=Math.min(P.sh,d);P.sh-=a;d-=a}P.hp-=d;return}if(e.sh>0){const a=Math.min(e.sh,dmg);e.sh-=a;dmg-=a}e.hp-=dmg;if(e.hp<=0)killBot(e)}
 function net(){
@@ -2253,9 +2287,9 @@ function botWander(b){if(b.guard){const a=rnd(0,6.28);b.tx=b.guard.x+Math.cos(a)
   if(vzones.length&&Math.random()<.55){const z=vzones[Math.floor(Math.random()*vzones.length)];b.tx=z.x+rnd(-z.r*.6,z.r*.6);b.ty=z.y+rnd(-z.r*.6,z.r*.6);b.tt=rnd(8,14);return}const ps=POIS.filter(p=>stormPre||Math.hypot(p.x-stormC.x,p.y-stormC.y)<stormR*.85),p=ps.length&&Math.random()<.7?ps[Math.floor(Math.random()*ps.length)]:null;
   if(p){b.tx=Math.max(100,Math.min(M-100,p.x+rnd(-300,300)));b.ty=Math.max(100,Math.min(M-100,p.y+rnd(-300,300)))}
   else if(!stormPre){const a=rnd(0,6.28),r=rnd(0,stormR*.7);b.tx=stormC.x+Math.cos(a)*r;b.ty=stormC.y+Math.sin(a)*r}else{b.tx=rnd(100,M-100);b.ty=rnd(100,M-100)}b.tt=rnd(6,12)}
-function botWall(b,a){if(vrM===1)return false;const gx=Math.floor((b.x+Math.cos(a)*50)/WS)*WS,gy=Math.floor((b.y+Math.sin(a)*50)/WS)*WS,bz=Math.max(0,Math.min(TOPB,Math.floor(((b.z||0)+10)/WS)*WS));
-  if(taken(gx,gy,bz)||(b.x>gx-b.r&&b.x<gx+WS+b.r&&b.y>gy-b.r&&b.y<gy+WS+b.r))return false;
-  addWall(gx,gy,bz);b.wood-=10;sfx("build",0,Math.hypot(gx-P.x,gy-P.y));if(room)room.emit('wall',{x:gx,y:gy,b:bz}).catch(()=>{});return true}
+function botWall(b,a){if(vrM===1)return false;const o=wallSpot(b.x,b.y,a),gx=o.gx,gy=o.gy,bz=Math.max(0,Math.min(TOPB,Math.floor(((b.z||0)+10)/WS)*WS));
+  if(taken(gx,gy,bz)||wAt({x:gx,y:gy,th:1,ax:o.ax,sd:o.sd},b.x,b.y,b.r))return false;
+  addWall(gx,gy,bz,0,o);b.wood-=10;sfx("build",0,Math.hypot(gx-P.x,gy-P.y));if(room)room.emit('wall',{x:gx,y:gy,b:bz,a:o.ax,sd:o.sd}).catch(()=>{});return true}
 function botMove(b,ang,spd,dt){if(b.frz>gnow())spd*=.25;if(b.boss)spd*=b.rage?1.35:1.1;
   if(b.av>0){b.av-=dt;ang+=b.avs*1.3}
   const ox=b.x,oy=b.y;b.x+=Math.cos(ang)*spd*dt;b.y+=Math.sin(ang)*spd*dt;collide(b);
@@ -2428,8 +2462,8 @@ function update(dt,now){
   for(let i=bul.length-1;i>=0;i--){
     const b=bul[i];b.l-=dt;let dead=b.l<=0;
     for(let q=0;q<3&&!dead;q++){
-      b.x+=b.vx*dt/3;b.y+=b.vy*dt/3;b.z+=b.vz*dt/3;if(b.z<0){dead=true;b.hc=0x9b7a45;break}
-      for(const w of wgrid.get(wKey(Math.floor(b.x/WS)*WS,Math.floor(b.y/WS)*WS))||[])if(b.z>=w.b&&b.z<=w.b+WS&&!wHole(w,b.x,b.y,b.z-w.b)){wHurt(w,b.d);dead=true;b.hc=w.m?0xd9a066:0xcfc6b8;break}
+      const ox=b.x,oy=b.y;b.x+=b.vx*dt/3;b.y+=b.vy*dt/3;b.z+=b.vz*dt/3;if(b.z<0){dead=true;b.hc=0x9b7a45;break}
+      {const w=wSegAny(ox,oy,b.x,b.y,b.z);if(w){wHurt(w,b.d);dead=true;b.hc=w.m?0xd9a066:0xcfc6b8;break}}
       if(dead)break;
       for(const s of stairs)if(inCell(s,b.x,b.y)&&b.z>=s.b&&b.z<=stH(s,b.x,b.y)+4){s.hp-=b.d;if(s.hp<=0){stairs.splice(stairs.indexOf(s),1);dyn.remove(s.m);debris(s.x+WS/2,s.y+WS/2,s.b,BMAT[s.mat|0].c,7)}dead=true;b.hc=BMAT[s.mat|0].hc;break}
       if(!dead)for(const s of slabs)if(inCell(s,b.x,b.y)&&b.z>=s.b-2&&b.z<=slH(s,b.x,b.y)+3){slabHit(s,b.d);dead=true;b.hc=BMAT[s.mat].hc;break}
@@ -2529,7 +2563,7 @@ function draw(t,dt){
   if(sc)cam.position.set(P.x+dx*12,P.z+50+camG,P.y+dy*12);else{
     const bk=P.mode==="bus"?460:P.mode==="air"?200:P.drive?240:aim?85:140,hz=P.z+50,tz=P.z+(P.mode==="bus"?170:95)-pitch*60;let k=1;
     for(let i=1;i<=14;i++){const f=i/14,x=P.x-dx*bk*f,y=P.y-dy*bk*f,z=hz+(tz-hz)*f;
-      if((wgrid.get(wKey(Math.floor(x/WS)*WS,Math.floor(y/WS)*WS))||[]).some(w=>z>=w.b-4&&z<=w.b+WS+4&&!wHole(w,x,y,z-w.b))||(z<150&&P.mode!=="bus"&&(tgrid.get(tKey(x,y))||[]).some(t=>t.hp>0&&Math.hypot(t.x-x,t.y-y)<36*t.sc))){k=Math.max(.12,(i-1.5)/14);break}}
+      if((wgrid.get(wKey(Math.floor(x/WS)*WS,Math.floor(y/WS)*WS))||[]).some(w=>z>=w.b-4&&z<=w.b+WS+4&&(!w.th||wAt(w,x,y,12))&&!wHole(w,x,y,z-w.b))||(z<150&&P.mode!=="bus"&&(tgrid.get(tKey(x,y))||[]).some(t=>t.hp>0&&Math.hypot(t.x-x,t.y-y)<36*t.sc))){k=Math.max(.12,(i-1.5)/14);break}}
     {const cx=P.x-dx*bk*k,cz=P.y-dy*bk*k;cam.position.set(cx,Math.max(hz+(tz-hz)*k+camG,P.mode==="bus"?0:TH(cx,cz)+12),cz)}}
   cam.lookAt(P.x+dx*300,P.z+48+pitch*260+camG,P.y+dy*300);
   if(shk>.002&&CFG.shake){const q=shk*shk,tt=t/1000;cam.position.x+=Math.sin(tt*53)*q*5;cam.position.y+=Math.sin(tt*61+1)*q*5;cam.position.z+=Math.sin(tt*47+2)*q*5;cam.rotation.z+=Math.sin(tt*41)*q*.018}shk=Math.max(0,shk-dt*2.6);
@@ -2604,7 +2638,7 @@ function loop(t){
 }
 const cv=renderer.domElement;
 document.getElementById('pseudo').value='Joueur'+(100+Math.floor(Math.random()*900));
-const TIPS=['<b>Maj</b> pour sprinter, mais pas en tirant ni en visant.','En courant, <b>T</b> fait une <b>glissade</b>.','Les <b>croix rouges</b> au sol cachent des trésors : 3 coups de pioche.','Parle aux <b>marchands</b> 🛒 (E) : ils vendent contre l’or des coffres et donnent des missions.','Les <b>gadgets</b> (grappin, jetpack, mines, radar…) se trouvent au sol et dans les coffres : <b>J</b> pour s’en servir, <b>K</b> pour changer.','Contre un mur, en l’air, appuie encore sur <b>Espace</b> : <b>saut mural</b>. Garde-le enfoncé pour <b>grimper</b>.','En chute libre, regarde vers le bas pour <b>plonger</b> plus vite.','Sur l’île de départ, entraîne-toi sur les <b>mannequins</b>.','Les <b>falaises</b> se contournent : cherche la pente douce pour monter.','Ouvre les coffres dorés : ils donnent les <b>meilleures raretés</b>.','La <b>tempête</b> ignore le bouclier : surveille le cercle blanc sur la carte.','Construis un <b>mur</b> pour te couvrir avant de te soigner.','Vise un de tes murs et appuie sur <b>Y</b> pour l’<b>éditer</b> : porte, puis fenêtre, puis de nouveau mur plein.','Le ciel devient violet quand la zone se referme : <b>ne traîne pas</b>.','Dans l’<b>eau</b> du Lac Miroir, tu avances moins vite.','Le <b>sniper</b> fait mal de loin mais recharge lentement.','Appuie sur <b>M</b> pour ouvrir la carte et repérer les lieux.','Saute du bus <b>tard</b> pour atterrir loin des autres.'];
+const TIPS=['<b>Maj</b> pour sprinter, mais pas en tirant ni en visant.','En courant, <b>T</b> fait une <b>glissade</b>.','Les <b>croix rouges</b> au sol cachent des trésors : 3 coups de pioche.','Parle aux <b>marchands</b> 🛒 (E) : ils vendent contre l’or des coffres et donnent des missions.','Les <b>gadgets</b> (grappin, jetpack, mines, radar…) se trouvent au sol et dans les coffres : <b>J</b> pour s’en servir, <b>K</b> pour changer.','Contre un mur, en l’air, appuie encore sur <b>Espace</b> : <b>saut mural</b>. Garde-le enfoncé pour <b>grimper</b>.','En chute libre, regarde vers le bas pour <b>plonger</b> plus vite.','Sur l’île de départ, entraîne-toi sur les <b>mannequins</b>.','Les <b>falaises</b> se contournent : cherche la pente douce pour monter.','Ouvre les coffres dorés : ils donnent les <b>meilleures raretés</b>.','La <b>tempête</b> ignore le bouclier : surveille le cercle blanc sur la carte.','Construis un <b>mur</b> pour te couvrir avant de te soigner.','Vise une de tes constructions et appuie sur <b>Y</b> pour l’<b>éditer</b> : mur → porte → fenêtre, escalier → il tourne, sol → trappe, toit → à plat.','Le ciel devient violet quand la zone se referme : <b>ne traîne pas</b>.','Dans l’<b>eau</b> du Lac Miroir, tu avances moins vite.','Le <b>sniper</b> fait mal de loin mais recharge lentement.','Appuie sur <b>M</b> pour ouvrir la carte et repérer les lieux.','Saute du bus <b>tard</b> pour atterrir loin des autres.'];
 let loading=false;document.getElementById("go").onclick=()=>{if(run||loading)return;loading=true;$('ltip').innerHTML='💡 '+TIPS[Math.floor(Math.random()*TIPS.length)];$('load').classList.add('on');setTimeout(()=>{try{enterIsland()}finally{loading=false;$('load').classList.remove('on')}},1100)};
 document.getElementById('cine').addEventListener('pointerdown',()=>{if(finale){if(finale.t>1.3)finDone();return}endCine();try{cv.requestPointerLock()}catch(x){}});
 // Chat (G) : messages à tout le salon, qui s'effacent au bout de 8 s ; l'historique revient quand le chat est ouvert.
@@ -2702,7 +2736,7 @@ function hud(){cdTick();
   {const u=P.use||P.rel||(P.revT?{t:P.revT,d:4}:null)||(P.rbT?{t:P.rbT,d:REBOOT_T}:null)||(P.esT?{t:P.esT,d:4}:null)||(P.rpT?{t:P.rpT,d:2.5}:null);document.getElementById("use").style.width=(u?u.t/u.d*100:0)+"%";document.getElementById("usew").style.visibility=u?"visible":"hidden"}
   $('shn').textContent=Math.ceil(P.sh);$('hpn').textContent=P.knocked?'⬇':Math.max(0,Math.ceil(P.hp));$('wd').textContent=P.wood;$('st').textContent=P.stone|0;$('mt').textContent=P.metal|0;for(let i=0;i<3;i++)$('bm'+i).classList.toggle('on',(P.bm|0)===i);$("am").textContent=P.cs>=0&&P.sl[P.cs]?P.sl[P.cs].mag+" / "+P.ammo:P.ammo;{const nc=(P.mode==="ground"||P.mode==="island")&&!P.drive&&chests.find(c=>!c.open&&!(c.z>0)&&Math.hypot(c.x-P.x,c.y-P.y)<70),ncar=P.mode==="ground"&&!P.drive&&cars.find(c=>!c.other&&Math.hypot(c.x-P.x,c.y-P.y)<70),pm=$("prm");
     const nv=P.carry&&vans.find(v=>Math.hypot(v.x-P.x,v.y-P.y)<75),nsh=sprNear(),nw=P.mode==="ground"&&!P.drive&&!P.carry&&!P.zo&&nearW(),nwn=nw&&WN[WI[nw.k]]+" "+RAR[nw.r|0].n.toLowerCase(),ned=!nc&&!nw&&!nsh&&!ncar&&(()=>{const w=edFind();return w&&w.own?w:null})();
-    pm.textContent=P.mode==="dead"&&rlMode?"🔁 Réapparition dans "+Math.max(0,Math.ceil((P.rsT-gnow())/1000))+" s":P.mode==="dead"?"☠️ En attente de relance · "+Math.max(0,Math.ceil((CARD_TTL-(gnow()-P.deadT))/1000))+" s":P.carry?(nv?(vanReady(nv)?"Maintiens "+kL('ac')+" pour relancer "+P.carry.name:"🚐 Fourgon en recharge, essaie un autre"):"🃏 Carte de "+P.carry.name+" : va à un fourgon de relance 🚐 (carte : M)"):P.mode==="bus"?"Appuie sur "+kL('sa')+" pour sauter du bus":P.drive?kL('ac')+" pour sortir · "+Math.round(Math.abs(P.drive.v)/5)+" km/h":nsh?"Appuie sur "+kL('ac')+" pour lier "+SPR[nsh.t].e+" "+SPR[nsh.t].n+" ("+SPR[nsh.t].d+")":ncar?"Appuie sur "+kL('ac')+" pour conduire":nw?(P.sl.includes(null)?"Appuie sur "+kL('ac')+" pour ramasser : "+nwn:P.cs>=0?kL('ac')+" : échanger ton "+WN[P.sel]+" contre "+nwn:"Prends une arme en main pour l'échanger contre "+nwn):nc&&nc.kind==="ammo"?"Appuie sur "+kL('co')+" pour ouvrir la caisse":nc&&nc.kind==="drop"?"Appuie sur F pour ouvrir le ravitaillement 📦":nc&&nc.kind==="leg"?"Appuie sur F pour ouvrir le coffre légendaire 🌟":nc?"Appuie sur "+kL('co')+" pour ouvrir le coffre":ned?"✏️ "+(IS_TOUCH?'Bouton ✏️':kL('ed'))+" : éditer ton mur ("+(ned.ed===1?'en fenêtre':ned.ed===2?'refermer':'faire une porte')+')':'';pm.style.opacity=(nc||nsh||ncar||nw||ned||P.drive||P.mode==="bus"||P.mode==="dead"||P.carry)?1:0}
+    pm.textContent=P.mode==="dead"&&rlMode?"🔁 Réapparition dans "+Math.max(0,Math.ceil((P.rsT-gnow())/1000))+" s":P.mode==="dead"?"☠️ En attente de relance · "+Math.max(0,Math.ceil((CARD_TTL-(gnow()-P.deadT))/1000))+" s":P.carry?(nv?(vanReady(nv)?"Maintiens "+kL('ac')+" pour relancer "+P.carry.name:"🚐 Fourgon en recharge, essaie un autre"):"🃏 Carte de "+P.carry.name+" : va à un fourgon de relance 🚐 (carte : M)"):P.mode==="bus"?"Appuie sur "+kL('sa')+" pour sauter du bus":P.drive?kL('ac')+" pour sortir · "+Math.round(Math.abs(P.drive.v)/5)+" km/h":nsh?"Appuie sur "+kL('ac')+" pour lier "+SPR[nsh.t].e+" "+SPR[nsh.t].n+" ("+SPR[nsh.t].d+")":ncar?"Appuie sur "+kL('ac')+" pour conduire":nw?(P.sl.includes(null)?"Appuie sur "+kL('ac')+" pour ramasser : "+nwn:P.cs>=0?kL('ac')+" : échanger ton "+WN[P.sel]+" contre "+nwn:"Prends une arme en main pour l'échanger contre "+nwn):nc&&nc.kind==="ammo"?"Appuie sur "+kL('co')+" pour ouvrir la caisse":nc&&nc.kind==="drop"?"Appuie sur F pour ouvrir le ravitaillement 📦":nc&&nc.kind==="leg"?"Appuie sur F pour ouvrir le coffre légendaire 🌟":nc?"Appuie sur "+kL('co')+" pour ouvrir le coffre":ned?"✏️ "+(IS_TOUCH?'Bouton ✏️':kL('ed'))+" : "+edLab(ned):'';pm.style.opacity=(nc||nsh||ncar||nw||ned||P.drive||P.mode==="bus"||P.mode==="dead"||P.carry)?1:0}
 }
 // Lobby selon la saison réelle : neige en hiver, pétales au printemps, paillettes dorées en été, feuilles mortes en automne.
 const SEA=(m=>m===11||m<2?0:m<5?1:m<8?2:3)(new Date().getMonth());
@@ -3346,7 +3380,7 @@ function wire(){
   room.on('fx',m=>{const d=m.data||{};if(m.sameTab||!run||!isFinite(d.x+d.y))return;const o=others.get(m.peer)||null;if(o&&isMate(o))return;fxHit(d,o)});
   room.on('kill',m=>{if(m.sameTab||!run)return;if(m.data&&m.data.k===myId())addKill()});
   room.on('chest',m=>{const d=m.data||{};if(m.sameTab||!run)return;const c=d.i>=10000?adrops.find(a=>a.i===d.i):chests[d.i|0];if(c)openChest(c,false)});
-  room.on('wall',m=>{const d=m.data||{};if(m.sameTab||!run||!isFinite(d.x+d.y))return;const gx=Math.floor(d.x/WS)*WS,gy=Math.floor(d.y/WS)*WS,b=Math.max(0,Math.min(TOPB,Math.round((+d.b||0)/WS)*WS));if(d.e!==undefined){const w=(wgrid.get(wKey(gx,gy))||[]).find(w=>w.b===b&&w.isW);if(w)wEdit(w,Math.max(0,Math.min(2,d.e|0)),d.a?1:0);return}const mt=Math.max(0,Math.min(2,d.m|0)),k=d.k==='f'||d.k==='r'?d.k:d.s?'s':'w';if(taken(gx,gy,b,k))return;if(k==='f'||k==='r')addSlab(gx,gy,b,k,mt);else if(d.s)addStair(gx,gy,b,(d.d|0)&3,mt);else addWall(gx,gy,b,mt)});
+  room.on('wall',m=>{const d=m.data||{};if(m.sameTab||!run||!isFinite(d.x+d.y))return;const gx=Math.floor(d.x/WS)*WS,gy=Math.floor(d.y/WS)*WS,b=Math.max(0,Math.min(TOPB,Math.round((+d.b||0)/WS)*WS));if(d.e!==undefined){const e=Math.max(0,Math.min(3,d.e|0));if(d.k==='s'){const st=stairs.find(q=>q.x===gx&&q.y===gy&&q.b===b);if(st)stEdit(st,e&3)}else if(d.k==='f'||d.k==='r'){const sl=slabs.find(q=>q.x===gx&&q.y===gy&&q.b===b&&q.k===d.k);if(sl)slEdit(sl,e&1)}else{const w=(wgrid.get(wKey(gx,gy))||[]).find(w=>w.b===b&&w.isW);if(w)wEdit(w,Math.min(2,e),d.a?1:0)}return}const mt=Math.max(0,Math.min(2,d.m|0)),k=d.k==='f'||d.k==='r'?d.k:d.s?'s':'w';if(taken(gx,gy,b,k))return;if(k==='f'||k==='r')addSlab(gx,gy,b,k,mt);else if(d.s)addStair(gx,gy,b,(d.d|0)&3,mt);else addWall(gx,gy,b,mt,d.a!==undefined&&d.sd!==undefined?{ax:d.a?1:0,sd:d.sd<0?-1:1}:undefined)});
 }
 
 applyCfg();bpRoll();renderLvl();
