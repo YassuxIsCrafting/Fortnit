@@ -467,6 +467,21 @@ for(const m of BMAT){m.mw=m.mw||new THREE.MeshLambertMaterial({color:m.c,map:m.t
 const gFloor=new THREE.BoxGeometry(WS,4,WS),gRoof=new THREE.ConeGeometry(WS/Math.SQRT2,WS/2,4,1);gRoof.rotateY(Math.PI/4);
 const mWall=new THREE.MeshLambertMaterial({color:0xc98b4a,map:texPlank}),mBul=new THREE.MeshBasicMaterial({color:0xfff6b0,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}),mGun=L(0x222222),mSkin=L(0xffd9b3);
 BMAT[0].mw=mWall;// le mur en bois garde le matériau d’origine
+// Murs plus beaux (gros chantier d'Alae Ait Ali : « les murs c'est des blocs ») : chaque face du mur a sa propre texture
+// en niveaux de gris, teintée par la couleur du matériau. Bois : planches verticales tenues par deux traverses clouées ;
+// pierre : briques en relief avec du mortier ; métal : plaques rivetées. Les règles ne changent pas.
+const texWallW=cTex(256,256,(x,w,h)=>{x.fillStyle='#8a8a8a';x.fillRect(0,0,w,h);
+    for(let i=0;i<8;i++){const px=i*32,v=214+Math.floor(Math.random()*30);x.fillStyle=gray(v,1);x.fillRect(px+2,0,29,h);x.fillStyle=gray(v-34,1);x.fillRect(px+28,0,3,h);
+      for(let k=0;k<26;k++){x.fillStyle=gray(v-26+Math.floor(Math.random()*16),.55);x.fillRect(px+4+Math.random()*22,Math.random()*h,1,14+Math.random()*40)}}
+    for(const y of[44,196]){x.fillStyle=gray(120,.55);x.fillRect(0,y+4,w,22);x.fillStyle=gray(198,1);x.fillRect(0,y,w,20);x.fillStyle=gray(160,1);x.fillRect(0,y+16,w,4);x.fillStyle=gray(70,1);for(let i=0;i<8;i++){x.beginPath();x.arc(i*32+16,y+10,2.6,0,7);x.fill()}}}),
+  texWallS=cTex(256,256,(x,w,h)=>{x.fillStyle='#8e8e8e';x.fillRect(0,0,w,h);
+    for(let r=0;r<8;r++){const y=r*32,o=(r%2)*32;for(let c=-1;c<4;c++){const bx=c*64+o+3,v=205+Math.floor(Math.random()*40);x.fillStyle=gray(v,1);x.fillRect(bx,y+3,58,26);x.fillStyle=gray(v+14>255?255:v+14,1);x.fillRect(bx,y+3,58,5);x.fillStyle=gray(v-38,1);x.fillRect(bx,y+25,58,4);
+      for(let k=0;k<6;k++){x.fillStyle=gray(v-30+Math.floor(Math.random()*20),.6);x.fillRect(bx+Math.random()*54,y+6+Math.random()*18,2+Math.random()*4,2)}}}}),
+  texWallM=cTex(256,256,(x,w,h)=>{x.fillStyle='#d9dee4';x.fillRect(0,0,w,h);
+    for(let i=0;i<2;i++)for(let j=0;j<2;j++){const px=i*128,py=j*128;const gr=x.createLinearGradient(px,py,px+128,py+128);gr.addColorStop(0,'#f4f7fa');gr.addColorStop(1,'#c3cbd4');x.fillStyle=gr;x.fillRect(px+6,py+6,116,116);
+      x.fillStyle='#8a96a3';for(let k=0;k<4;k++){x.beginPath();x.arc(px+14+(k%2)*100,py+14+(k>>1)*100,5,0,7);x.fill()}x.fillStyle='#ffffff';for(let k=0;k<4;k++){x.beginPath();x.arc(px+13+(k%2)*100,py+13+(k>>1)*100,2,0,7);x.fill()}}
+    x.fillStyle='#6f7b88';x.fillRect(0,0,w,6);x.fillRect(0,h-6,w,6);x.fillRect(0,0,6,h);x.fillRect(w-6,0,6,h)});
+mWall.map=texWallW;BMAT[0].mg.map=texWallW;BMAT[1].mw.map=texWallS;BMAT[1].mg.map=texWallS;BMAT[2].mw.map=texWallM;BMAT[2].mg.map=texWallM;
 const mLoot={tu:B(0xff9f2e),hb:B(0x37e0d0),ky:B(0xffd23f),kc:B(0x4aa8ff),fu:B(0xd33a2c),gp:B(0x8a8f99),jp:B(0xff7a1f),bu:B(0x6fe8ff),ic:B(0xbfefff),mi:B(0x9b2d2d),sc:B(0x3fd37a),dr:B(0x5b6bff),cm:B(0x8e8e8e),sj:B(0xffd23f),pu:B(0xe23b3b),vi:B(0xfff04d),gv:B(0x9b5cff),bd:B(0x93a7bc),gr:B(0x5c8a3c),tp:B(0xc58cff),mini:B(0x4aa8ff),big:B(0x00e5ff),med:B(0xff4d4d),ammo:B(0xffd23f),wood:B(0xb0773a),stone:B(0xa9acb1),metal:B(0x93a7bc),ar:B(0x5fd35f),sg:B(0x4aa8ff),sn:B(0xc27bff)};
 const gPot=new THREE.SphereGeometry(8,10,8),gKit=new THREE.BoxGeometry(20,13,13),gWpn=new THREE.BoxGeometry(30,6,8),LG={ky:new THREE.TorusGeometry(6,2,6,14),kc:new THREE.BoxGeometry(16,2,11),fu:gKit,...(()=>{const g=new THREE.OctahedronGeometry(9),o={};for(const k of ['gp','jp','bu','ic','mi','sc','dr','cm','sj','pu','vi','gv','bd','hb','tu'])o[k]=g;return o})(),gr:new THREE.SphereGeometry(6,10,8),tp:gPot,mini:gPot,big:gPot,med:gKit,ammo:gLoot,wood:gLoot,stone:gLoot,metal:gLoot,ar:gWpn,sg:gWpn,sn:gWpn};
 const KINDS=['mini','mini','big','med','tp','gr','ammo','ammo','ammo','wood','stone','metal','pi','pi','ar','ar','sg','sn'];
