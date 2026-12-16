@@ -599,6 +599,10 @@ function refund3d(){const MP=[35,40,45,45,40,55,60,60];let back=0;own.k=own.k.fi
 // La date de fin est gardée sur l'appareil : le serveur des comptes ne garde pas ce champ.
 let pirUntil=0;try{pirUntil=+localStorage.getItem('ie_pirate')||0}catch(e){}
 const pirOn=()=>pirUntil>Date.now(),itP=it=>pirOn()?0:it.p,pirLeft=()=>{const h=Math.ceil((pirUntil-Date.now())/36e5);return h>48?Math.ceil(h/24)+' jours':h+' h'};
+// Rush hour du jeton pirate (demande d'Alae Ait Ali) : de 18 h à 19 h (heure de l'appareil), 15 % de chance
+// dans un coffre légendaire et 10 % dans un normal. Une annonce passe dans le fil quand l'heure commence.
+const pirRush=(d=new Date())=>d.getHours()===18,pirP=leg=>pirRush()?(leg?.15:.1):(leg?.01:.001);
+let pirRushW=pirRush();setInterval(()=>{const r=pirRush();if(r&&!pirRushW)feed('🏴‍☠️ RUSH HOUR ! Jusqu\'à 19 h : 15 % de jeton pirate dans les coffres légendaires, 10 % dans les normaux');pirRushW=r},3e4);
 function pirGrant(){pirUntil=Math.max(Date.now(),pirUntil)+7*864e5;try{localStorage.setItem('ie_pirate',pirUntil)}catch(e){}sfx('win');cosLog('🏴‍☠️','Jeton pirate','Coffre · boutique gratuite 7 jours');feed('🏴‍☠️ JETON PIRATE ! Toute la boutique est gratuite pendant 7 jours');const k=document.getElementById('kt');k.textContent='🏴‍☠️ JETON PIRATE : BOUTIQUE GRATUITE 7 JOURS';k.style.opacity=1;clearTimeout(ktT);ktT=setTimeout(()=>k.style.opacity=0,4000);updateBal();pirAnim()}
 // Animation plein écran quand on trouve le jeton : la pièce 🏴‍☠️ tombe en tournant, puis 24 étincelles partent en étoile.
 function pirAnim(){document.getElementById('pira')?.remove();const o=document.createElement('div');o.id='pira';o.innerHTML='<b>🏴‍☠️</b>';for(let n=0;n<24;n++){const e=document.createElement('i'),a=n/24*6.283,r=120+Math.random()*180;e.style.cssText='--x:'+(Math.cos(a)*r|0)+'px;--y:'+(Math.sin(a)*r|0)+'px;animation-delay:'+(1.1+Math.random()*.3).toFixed(2)+'s';o.appendChild(e)}document.body.appendChild(o);setTimeout(()=>o.remove(),3500)}
@@ -1498,7 +1502,7 @@ function openChest(c,send){
   else [w,"ammo",h,["wood","stone","metal"][Math.floor(r()*3)]].forEach((k,j)=>{const a=j*1.6+.5;addLoot(c.x+Math.cos(a)*40,c.y+Math.sin(a)*40,k,wr)});
   if(c.kind!=="ammo"&&r()<(c.kind==='c'||!c.kind?.4:1)){const G=Object.keys(GD),a=4.2;addLoot(c.x+Math.cos(a)*44,c.y+Math.sin(a)*44,G[Math.floor(r()*G.length)],0)}// gadget en plus
   if(near(c.x,c.y)){chestFx(c);for(let j=1;j<=(c.kind==="ammo"?2:c.kind==="drop"?5:4);j++)if(loot[loot.length-j])loot[loot.length-j].pop={t:0,x:c.x,y:c.y}}
-  if(send){if(P.st)P.st.chests++;gold(3);qEv(c.kind==='ammo'?'ammo':'chest');const X=CHX[c.kind]||CHX.c;addXP(X[0],X[1],X[2]);if(c.kind==='leg'||c.kind==='drop')feed(X[2]+' '+X[1]+' !');if(P.mode!=='island'&&(!c.kind||c.kind==='c'||c.kind==='leg')&&Math.random()<(c.kind==='leg'?.01:.001))pirGrant()}
+  if(send){if(P.st)P.st.chests++;gold(3);qEv(c.kind==='ammo'?'ammo':'chest');const X=CHX[c.kind]||CHX.c;addXP(X[0],X[1],X[2]);if(c.kind==='leg'||c.kind==='drop')feed(X[2]+' '+X[1]+' !');if(P.mode!=='island'&&(!c.kind||c.kind==='c'||c.kind==='leg')&&Math.random()<pirP(c.kind==='leg'))pirGrant()}
   if(send&&room)room.emit('chest',{i:c.i}).catch(()=>{});
 }
 const LOOT_R=1200,lootV=[];let lootC=0;
@@ -2931,6 +2935,7 @@ function renderShop(){
   const box=$('sg'),sd=$('sd'),cat=$('scat'),t=document.createElement('span');box.textContent='';sd.textContent='';cat.textContent='';
   for(const c of[{k:'all',n:'Tout',e:'🛒'},...CATS]){const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',shopCat===c.k);b.className=shopCat===c.k?'on':'';b.textContent=c.e+' '+c.n;b.onclick=()=>{shopCat=c.k;renderShop()};cat.appendChild(b)}
   if(pirOn()){const pb=document.createElement('div');pb.className='pirb';pb.textContent='🏴‍☠️ Jeton pirate : toute la boutique est gratuite encore '+pirLeft()+' ! Ce que tu prends maintenant reste à toi.';box.appendChild(pb)}
+  if(pirRush()){const pb=document.createElement('div');pb.className='pirb';pb.textContent='🏴‍☠️ Rush hour jusqu\'à 19 h : 15 % de jeton pirate dans les coffres légendaires, 10 % dans les normaux !';box.appendChild(pb)}
   for(const c of CATS){
     if(shopCat!=='all'&&shopCat!==c.k)continue;
     const list=ITEMS.filter(it=>it.k===c.k).sort((a,b)=>a.p-b.p);if(!list.length)continue;
