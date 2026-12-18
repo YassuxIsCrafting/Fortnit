@@ -21,6 +21,7 @@
     "electronDist": "node_modules/electron/dist",
     "files": [
       "main.js",
+      "preload.js",
       "offline.html",
       "build/icon.png"
     ],

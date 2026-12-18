@@ -2845,6 +2845,9 @@ function normBP(o){o=o&&typeof o==='object'?o:{};const I=(v,mx)=>Math.max(0,Math
   return{s:SEASON,xp:I(o.xp,1e8),paid:o.paid?1:0,gf:I(o.gf,BP_LV),gp:I(o.gp,BP_LV),st,d:{day:S_((o.d||{}).day),q:Q((o.d||{}).q,3)},dr:S_(o.dr),w:{wk:S_((o.w||{}).wk),q:Q((o.w||{}).q,5)}}}
 let bp=normBP((()=>{try{return JSON.parse(localStorage.getItem('ie_bp')||'null')}catch(e){return null}})()),bpT=0,bpSel=null,bpRun=null;
 const bpLvl=()=>Math.min(BP_LV,1+Math.floor(bp.xp/XP_LV));
+// Passe offert par Gru Launcher (cadeau d'un admin, ou inclus avec Gold/Diamant) : la piste premium est
+// ouverte tant que le launcher le dit. Ce qui a été reçu reste au joueur.
+let bpGift=0;const bpPrem=()=>!!(bp.paid||bpGift);
 function saveBP(now){clearTimeout(bpT);const f=()=>{try{localStorage.setItem('ie_bp',JSON.stringify(bp))}catch(e){}if(acct)syncUp()};if(now)f();else bpT=setTimeout(f,1200)}
 function pickQ(pool,used){const c=pool.filter(q=>!used.includes(q[0]));const a=c.length?c:pool;return qMake(a[Math.floor(Math.random()*a.length)])}
 // Quêtes du jour : 3 emplacements, une nouvelle quête par jour (dans la limite des emplacements libres), un remplacement par jour.
@@ -2857,7 +2860,7 @@ function grantR(r){if(!r)return;if(r.t!=='tk'){const l=rLab(r);if(l)cosLog(l.e,l
 const rLab=r=>!r?null:r.t==='tk'?{e:'🪙',n:r.n+' Kill Token'+(r.n>1?'s':'')}:r.t==='s'?{e:SKN[r.i].e,n:SKN[r.i].n,k:'Skin'}:{e:EMO[EMI[r.id]].e,n:EMO[EMI[r.id]].n,k:'Emote'};
 function bpGrant(){const L_=bpLvl(),got=[];
   while(bp.gf<L_){bp.gf++;const r=BPR[bp.gf].f;if(r){grantR(r);got.push(r)}}
-  if(bp.paid)while(bp.gp<L_){bp.gp++;const r=BPR[bp.gp].p;if(r){grantR(r);got.push(r)}}
+  if(bpPrem())while(bp.gp<L_){bp.gp++;const r=BPR[bp.gp].p;if(r){grantR(r);got.push(r)}}
   if(got.length){saveW();updateBal();refreshLocker()}return got}
 function addXP(n,why,ic){if(n<=0)return;const l0=bpLvl();bp.xp+=n;if(bpRun){bpRun.xp+=n;if(why)bpRun.log.push('+'+n+' XP · '+why)}xpToast(why||'XP gagnée',n,ic);
   const got=bpGrant(),l1=bpLvl();if(l1>l0)xpToast('Niveau '+l1+' du passe !'+(got.length?' · '+got.map(r=>rLab(r).n).join(', '):''),0,'🎉');saveBP();renderLvl()}
@@ -2880,7 +2883,13 @@ function matchEndBP(win,place){if(!bpRun)matchStartBP();const r=bpRun,mins=Math.
   const pb=win?400:place<=5?180:place<=10?120:place<=25?60:0;if(pb)addXP(pb,win?'Victoire royale':'Top '+(place<=5?5:place<=10?10:25),win?'👑':'🏆');
   qEv('match');if(place<=25)qEv('top25');if(place<=10)qEv('top10');if(win)qEv('win');saveBP(true);
   const l1=bpLvl();bpRun=null;return '<br>⭐ <b>+'+r.xp+' XP</b> · Niveau '+l1+(l1>r.l0?' <b>(+'+(l1-r.l0)+' niveau'+(l1-r.l0>1?'x':'')+' !)</b>':'')}
-function buyPass(){if(bp.paid||wallet.tk<BP_PRICE)return;wallet.tk-=BP_PRICE;bp.paid=1;bpGrant();saveW();updateBal();saveBP(true);renderBP()}
+// Lancé depuis Gru Launcher (appli Windows) : on demande au launcher si le joueur a le passe de combat.
+function gruCheck(){const g=window.gruLauncher;if(!g||typeof g.player!=='function')return;
+  g.player().then(d=>{if(!d||!d.perks||!d.perks.battle_pass||bp.paid)return;const first=!bpGift;bpGift=1;
+    bpGrant();updateBal();saveBP(true);renderBP();
+    if(first)xpToast((d.gifts||[]).includes('battle_pass')?'Passe de combat offert par Gru Launcher !':'Passe de combat inclus avec ton abonnement Gru',0,'🎁')}).catch(()=>{})}
+setTimeout(gruCheck,1500);
+function buyPass(){if(bpPrem()||wallet.tk<BP_PRICE)return;wallet.tk-=BP_PRICE;bp.paid=1;bpGrant();saveW();updateBal();saveBP(true);renderBP()}
 function replaceQ(i){if(bp.dr===dayKey()||!bp.d.q[i])return;bp.d.q[i]=pickQ(QDAY,bp.d.q.map(q=>q.ev));bp.dr=dayKey();saveBP(true);renderBP()}
 function renderLvl(){const l=bpLvl();$('lvn').textContent=l;$('lvx').style.width=(l>=BP_LV?100:(bp.xp%XP_LV)/XP_LV*100)+'%';$('qdot').style.display=bp.d.q.length?'inline-block':'none'}
 function qRow(q,extra){const r=document.createElement('div'),t=document.createElement('div'),sp=document.createElement('span'),a=document.createElement('b'),c=document.createElement('small'),bar=document.createElement('span'),bi=document.createElement('i'),xp=document.createElement('span');
@@ -2905,13 +2914,14 @@ function renderBP(){if(!$('bph'))return;renderLvl();
   const bar=document.createElement('span'),bi=document.createElement('i');bar.className='xpbar';bi.style.width=(L_>=BP_LV?100:(bp.xp%XP_LV)/XP_LV*100)+'%';bar.append(bi);const xt=document.createElement('small');xt.textContent=L_>=BP_LV?bp.xp+' XP':(bp.xp%XP_LV)+' / '+XP_LV+' XP';row.append(lv,bar,xt);h.append(row);
   const r2=document.createElement('div');r2.className='row';const tr=document.createElement('p');tr.className='bptr';
   if(bp.paid)tr.textContent='✨ Passe premium actif : tu reçois les récompenses des deux pistes.';
+  else if(bpGift)tr.textContent='🎁 Passe premium offert par Gru Launcher : tu reçois les récompenses des deux pistes.';
   else{tr.textContent='Premium : 3 skins, 4 emotes et plus de Kill Tokens que son prix.';const b=document.createElement('button');b.type='button';b.textContent=wallet.tk>=BP_PRICE?'Acheter le passe · 🪙 '+BP_PRICE:'Passe premium : 🪙 '+BP_PRICE+' (il t\u2019en manque '+(BP_PRICE-wallet.tk)+')';b.disabled=wallet.tk<BP_PRICE;b.onclick=buyPass;r2.append(b)}
   r2.prepend(tr);h.append(r2);
   const g=$('bpg'),keep=g.scrollLeft;g.textContent='';
   for(let l=1;l<=BP_LV;l++){const c=document.createElement('div'),n=document.createElement('b');c.className='bpl'+(l===L_?' cur':'');n.textContent=l;c.append(n);
     for(const tk of['f','p']){const r=BPR[l][tk],b=document.createElement('button'),lb=rLab(r);b.type='button';
       if(!r){b.className='bpc no';c.append(b);continue}
-      const got=tk==='f'?l<=bp.gf:l<=bp.gp;b.className='bpc'+(tk==='p'?' pd':'')+(got?' got':'')+(!got&&(l>L_||(tk==='p'&&!bp.paid))?' lk':'')+(bpSel&&bpSel.l===l&&bpSel.tk===tk?' on':'');
+      const got=tk==='f'?l<=bp.gf:l<=bp.gp;b.className='bpc'+(tk==='p'?' pd':'')+(got?' got':'')+(!got&&(l>L_||(tk==='p'&&!bpPrem()))?' lk':'')+(bpSel&&bpSel.l===l&&bpSel.tk===tk?' on':'');
       const ic=document.createElement('span');ic.className='ic';ic.textContent=lb.e;const nm=document.createElement('span');nm.textContent=lb.n;b.append(ic,nm);
       b.onclick=()=>{bpSel={l,tk,r};pv=r.t==='s'?{k:r.i}:null;if(r.t==='e')previewEmote(r.id);renderBP()};c.append(b)}
     g.append(c)}

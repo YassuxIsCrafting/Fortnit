@@ -1,6 +1,6 @@
 // Île Éclair pour Windows : une fenêtre plein écran qui charge le jeu en ligne.
 // Le jeu n'est pas embarqué, donc chaque mise à jour du site arrive toute seule au lancement.
-const { app, BrowserWindow, shell, Menu } = require("electron");
+const { app, BrowserWindow, shell, Menu, ipcMain, net } = require("electron");
 const path = require("path");
 
 const HOST = "ile-eclair.yasser-mobiarchitects.workers.dev";
@@ -14,6 +14,48 @@ app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
 let win;
 
+// ---- Gru Launcher ----
+// Gru Launcher lance le jeu avec GRU_API_URL et GRU_GAME_TOKEN. On demande au launcher les avantages
+// du joueur (GET /api/game/me) et on ne donne à la page que la réponse, jamais le jeton.
+const GRU_API = process.env.GRU_API_URL || "";
+const GRU_TOKEN = process.env.GRU_GAME_TOKEN || "";
+let gruPlayer = null; // promesse, une seule requête par lancement
+
+function gruOk() {
+  if (!/^[0-9a-f]{64}$/.test(GRU_TOKEN)) return false;
+  try {
+    const u = new URL(GRU_API);
+    return u.protocol === "https:" || (u.protocol === "http:" && ["localhost", "127.0.0.1"].includes(u.hostname));
+  } catch { return false; }
+}
+
+async function fetchGruPlayer() {
+  if (!gruOk()) return null;
+  try {
+    const r = await net.fetch(GRU_API.replace(/\/+$/, "") + "/api/game/me", {
+      headers: { Authorization: "Bearer " + GRU_TOKEN },
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    // Seulement ce dont le jeu a besoin.
+    return {
+      plan: d.plan || null,
+      perks: d.perks || {},
+      gifts: Array.isArray(d.gifts) ? d.gifts : [],
+      player: d.player ? { name: d.player.name } : null,
+    };
+  } catch { return null; }
+}
+
+// Seule la page du jeu peut poser la question.
+ipcMain.handle("gru:player", (e) => {
+  let host = "";
+  try { host = new URL(e.senderFrame.url).host; } catch {}
+  if (host !== HOST) return null;
+  if (!gruPlayer) gruPlayer = fetchGruPlayer();
+  return gruPlayer;
+});
+
 function create() {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
@@ -24,7 +66,7 @@ function create() {
     icon: path.join(__dirname, "build", "icon.png"),
     autoHideMenuBar: true,
     show: false,
-    webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false },
+    webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false, preload: path.join(__dirname, "preload.js") },
   });
   win.once("ready-to-show", () => { win.maximize(); win.setFullScreen(true); win.show(); });
 

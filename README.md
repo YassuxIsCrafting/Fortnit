@@ -189,6 +189,11 @@ arrive toute seule au prochain lancement, sans rien retélécharger. Il faut Int
 - Sans Internet, l'appli affiche « Pas de connexion » avec un bouton Réessayer.
 - Ancien `Fortnit.exe` : il ouvrait `fortnit-jeu`, qui n'existe plus. Il ne marche plus, le remplacer par
   `IleEclair.exe`.
+- **Gru Launcher** : lancé depuis Gru Launcher, l’appli reçoit `GRU_API_URL` et `GRU_GAME_TOKEN`. Elle demande au launcher
+  les avantages du joueur (`GET /api/game/me`, dans `desktop/main.js`) et ne passe à la page que la réponse, par
+  `window.gruLauncher.player()` (`desktop/preload.js`). Si `perks.battle_pass` est vrai (passe offert par un admin dans
+  *Joueurs Ile Éclair*, ou inclus avec Gold/Diamant), la piste premium du passe de combat s’ouvre sans payer les 🪙 95
+  (`gruCheck()` dans `index.html`). Ce qui a été reçu reste au joueur si le passe lui est retiré.
 - Compiler soi-même : `cd desktop`, `npm install`, `npm run build` → `desktop/dist/IleEclair.exe` (environ 80 Mo,
   la compression prend quelques minutes). `npm run icon` régénère l'icône à partir de `desktop/build/icon.svg`.
 - Si la compilation échoue sur « Cannot create symbolic link » (outil `winCodeSign`, Windows sans droits
