@@ -18,17 +18,20 @@
   var BASE = URL_.replace(/\/+$/, '');
   var ws = null, gs = null, myId = null, mine = {}, peers = new Map(), hs = {}, cbs = [], reqs = new Map(), rn = 0, readyRes, readyGRes, gotA = false, gotG = false;
   var full = false;   // salle publique pleine (12 joueurs) : on garde quand même les comptes via une connexion « aux »
+  var live = false, downAt = Date.now();   // live : on est dans la salle de jeu ; downAt : depuis quand on n'y est plus
   var ready = new Promise(function (r) { readyRes = r; }), readyG = new Promise(function (r) { readyGRes = r; });
   var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   function sendOn(s, o) { if (s && s.readyState === 1) s.send(JSON.stringify(o)); }
-  function send(o) { sendOn(CODE ? gs : ws, o); }      // partie (présence, événements)
+  function send(o) { sendOn(CODE || full ? gs : ws, o); }      // partie (présence, événements)
   function sendA(o) { sendOn(ws, o); }                  // comptes, amis, ping
   function notify() { cbs.forEach(function (f) { try { f(); } catch (e) {} }); }
   function merge(t, p) { for (var k in p) { if (p[k] === null) delete t[k]; else t[k] = p[k]; } }
 
+  var noRoom = false, saidFull = false;   // noRoom : la dernière réponse de la salle de jeu était « complet »
   function onGame(m) {
+    if (m.t === 'full') { noRoom = saidFull = true; return; }
     if (m.t === 'init') {
-      myId = m.id; peers = new Map();
+      myId = m.id; peers = new Map(); live = true; noRoom = false;
       for (var k in m.peers) peers.set(k, m.peers[k]);
       if (Object.keys(mine).length) send({ t: 'pr', patch: mine });   // après une reconnexion
       if (!gotG) { gotG = true; readyGRes(); }
@@ -41,7 +44,10 @@
     }
   }
   function onAux(m) {
-    if (m.t === 'full' && !CODE) { full = true; return; }   // le serveur va fermer : la reconnexion passera en « aux »
+    if (m.t === 'full' && !CODE) {   // le serveur va fermer : la reconnexion passera en « aux »
+      if (!full) { full = true; noRoom = true; openGame(BASE, 8000); }   // et on redemande une place toutes les 8 s
+      return;
+    }
     if (m.t === 'init' && !gotA) { gotA = true; readyRes(); }
     if (m.t === 'fnote' || m.t === 'pinv' || m.t === 'pans') {
       var h = window.IE_onSocial; if (h) try { h(m); } catch (x) {}
@@ -49,19 +55,20 @@
       var q = reqs.get(m.r); if (q) { reqs.delete(m.r); if (m.ok) q.res(m); else q.rej(m.err || 'Erreur'); }
     } else if (!CODE && !full) onGame(m);
   }
-  function open(url, onMsg, set, onClose) {
-    var s; try { s = new WebSocket(typeof url === 'function' ? url() : url); } catch (e) { setTimeout(function () { open(url, onMsg, set, onClose); }, 3000); return; }
+  function open(url, onMsg, set, onClose, retry) {
+    var s; try { s = new WebSocket(typeof url === 'function' ? url() : url); } catch (e) { setTimeout(function () { open(url, onMsg, set, onClose, retry); }, 3000); return; }
     set(s);
     s.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } onMsg(m); };
-    s.onclose = function () { onClose(); setTimeout(function () { open(url, onMsg, set, onClose); }, 2000); };
+    s.onclose = function () { onClose(); setTimeout(function () { open(url, onMsg, set, onClose, retry); }, retry || 2000); };
     s.onerror = function () {};
   }
-  var lostG = function () { peers = new Map(); notify(); };
+  var lostG = function () { if (live) downAt = Date.now(); live = false; noRoom = saidFull; saidFull = false; peers = new Map(); notify(); };
+  function openGame(url, retry) { open(url, onGame, function (s) { gs = s; }, lostG, retry); }
   open(function () { return CODE || full ? BASE + '/?aux=1' : URL_; }, onAux, function (s) { ws = s; }, function () {
-    if (!CODE) lostG();
+    if (!CODE && !full) lostG();
     reqs.forEach(function (q) { q.rej('Connexion perdue.'); }); reqs.clear();
   });
-  if (CODE) open(BASE + '/s/' + CODE, onGame, function (s) { gs = s; }, lostG);
+  if (CODE) openGame(BASE + '/s/' + CODE);
   else readyG = ready;
 
   var room = {
@@ -121,6 +128,13 @@
     social: function (t, u, ok) { return call({ t: t, u: u, ok: ok }); },
     // Ping : temps d'un aller-retour avec le serveur, en millisecondes.
     ping: function () { var t0 = performance.now(); return call({ t: 'ping' }).then(function () { return performance.now() - t0; }); }
+  };
+
+  // État de la connexion à la partie, pour l'afficher dans le lobby et rejoindre dès que possible :
+  // 'ok', 'plein' (12 joueurs), 'connexion' (moins de 8 s) ou 'injoignable'. Les essais continuent tout seuls.
+  window.IE_net = {
+    etat: function () { return live ? 'ok' : noRoom ? 'plein' : Date.now() - downAt < 8000 ? 'connexion' : 'injoignable'; },
+    room: function () { return live ? room : null; }
   };
 
   window.claude = {

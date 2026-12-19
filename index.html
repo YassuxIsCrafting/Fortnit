@@ -3468,6 +3468,10 @@ $('salbtn').onclick=salShow;$('salx').onclick=()=>{$('sal').style.display='none'
 {const c=salCode(),b=$('salbtn');if(c)b.textContent='🔒 Salon '+c}
 function netUI(){
   const el=document.getElementById('net');
+  const et=window.IE_net?IE_net.etat():room?'ok':'';
+  if(et==='connexion'){el.textContent='Connexion au multijoueur…';return}
+  if(et==='plein'){el.textContent=(salCode()?'🔒 Salon '+salCode():'Salon public')+' plein (12 joueurs). Tu entreras tout seul dès qu\x27une place se libère'+(salCode()?'.':', ou crée un salon privé avec 🔒 Salon.')+' En attendant, partie solo avec bots.';return}
+  if(et==='injoignable'){el.textContent='Serveur multijoueur injoignable : le jeu réessaie tout seul. Vérifie ta connexion (wifi, VPN, antivirus). En attendant, partie solo avec bots.';return}
   if(!room){el.textContent='Mode solo : le multijoueur n\'est pas disponible dans cette vue.';return}
   const n=room.peers().filter(p=>p.kind==='viewer').length;
   if(salCode()){el.textContent='🔒 Salon privé '+salCode()+' : '+n+' joueur'+(n>1?'s':'')+(n>1?'. Clique sur Jouer pour rejoindre l\x27île de départ.':' (toi seul pour l\x27instant). Partage le code avec 🔒 Salon ; en attendant, partie avec bots.');return}
@@ -3487,7 +3491,12 @@ function wire(){
 
 applyCfg();bpRoll();renderLvl();
 paintUI();refreshLocker();updateBal();netUI();lobbyLoop(0);
-(async()=>{try{if(window.claude&&claude.use)room=await claude.use('room')}catch(e){}if(room){wire();pushLook()}netUI()})();
+// Multijoueur : si la connexion n'est pas prête au chargement (réseau lent, salon plein, serveur coupé), on y entre
+// dès qu'elle arrive, mais jamais au milieu d'une partie solo.
+function joinRoom(r){if(room||!r)return;room=r;wire();pushLook();room.presence({md:mode,pt:party.pt}).catch(()=>{});netUI()}
+(async()=>{let r=null;try{if(window.claude&&claude.use)r=await claude.use('room')}catch(e){}if(!run)joinRoom(r);netUI();
+  if(window.IE_net){let last='';setInterval(()=>{if(!room&&!run)joinRoom(IE_net.room());const e=IE_net.etat();if(e!==last){last=e;netUI()}},1000)}
+  else if(!room&&r)joinRoom(r)})();
 (async()=>{try{if(window.claude&&claude.use){db=await claude.use('db');auth=await claude.use('auth')}}catch(e){}acctInit()})();
 </script>
 </body>
